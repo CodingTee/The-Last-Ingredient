@@ -92,34 +92,19 @@ class Scene2View(BaseGameView):
         self.chef_thinking = arcade.load_texture(str(SCENE_1_DIR / "Chief Thinking.png"))
 
         # Supplier (Mirrored as requested)
-        flipped_path = SCENE_2_DIR / "Supplier_Flipped.png"
-        if not flipped_path.exists():
-            flipped_path = SCENE_1_DIR / "Supplier_Flipped.png"
-        self.supplier_tex = arcade.load_texture(str(flipped_path))
+        self.supplier_tex = arcade.load_texture(str(SCENE_2_DIR / "Supplier_Flipped.png"))
 
         # Table Food Props
-        front_crate_path = SCENE_2_DIR / "Food_Crate_Front.png"
-        if not front_crate_path.exists():
-            front_crate_path = SCENE_1_DIR / "Food_Crate_Front.png"
-        self.crate_tex = arcade.load_texture(str(front_crate_path))
+        self.crate_tex = arcade.load_texture(str(SCENE_2_DIR / "Food_Crate_Front.png"))
 
         # 1. Unsealed initial sample box
-        sample_path = SCENE_2_DIR / "Sample_Box_Front.png"
-        if not sample_path.exists():
-            sample_path = SCENE_1_DIR / "Sample_Box_Front.png"
-        self.sample_box_unsealed_tex = arcade.load_texture(str(sample_path))
+        self.sample_box_unsealed_tex = arcade.load_texture(str(SCENE_2_DIR / "Sample_Box_Front.png"))
 
         # 2. Sealed sample box (with yellow caution tape affixed across it)
-        labelled_path = SCENE_2_DIR / "Sample_Box_Labelled.png"
-        if not labelled_path.exists():
-            labelled_path = SCENE_1_DIR / "Sample_Box_Labelled.png"
-        self.sample_box_labelled_tex = arcade.load_texture(str(labelled_path))
+        self.sample_box_labelled_tex = arcade.load_texture(str(SCENE_2_DIR / "Sample_Box_Labelled.png"))
 
         # 3. Interactive caution tape tool
-        tape_path = SCENE_2_DIR / "caution_tape.png"
-        if not tape_path.exists():
-            tape_path = SCENE_1_DIR / "caution_tape.png"
-        self.caution_tape_tex = arcade.load_texture(str(tape_path))
+        self.caution_tape_tex = arcade.load_texture(str(SCENE_2_DIR / "caution_tape.png"))
 
         # 4. Cinematic Phone Shelf CG (16:10 native and 16:9 vertical cropped per GEMINI.md)
         cg_16_10_path = SCENE_2_DIR / "scene_02_phone_shelf_cg_16_10.png"
@@ -159,6 +144,10 @@ class Scene2View(BaseGameView):
         self.dialogue = DialogueBox()
         self._setup_delivery_script()
 
+    def on_show_view(self):
+        super().on_show_view()
+        self.audio.play_bgm("01_menu_gymnopedie_no_1", volume=0.20)
+
     @property
     def bg_kitchen(self) -> arcade.Texture:
         """Adaptive texture for Scene 2 kitchen (16:10 native on 16:10 screens, 16:9 cropped on 16:9)."""
@@ -180,15 +169,8 @@ class Scene2View(BaseGameView):
                 (215, 195, 160)
             ),
             (
-                "Supplier",
-                "\"Morning, Chef! Fresh produce delivery is here.\"",
-                (235, 165, 90),
-                self.supplier_tex,
-                "right"
-            ),
-            (
                 "Chef",
-                "\"Thanks. What's inside that smaller carton?\"",
+                "\"What's inside that smaller carton?\"",
                 (210, 175, 120),
                 self.chef_normal,
                 "left"
@@ -201,30 +183,9 @@ class Scene2View(BaseGameView):
                 "right"
             ),
             (
-                "Supplier",
-                "\"The vendor claims it's revolutionary, but full paperwork is still pending.\"",
-                (235, 165, 90),
-                self.supplier_tex,
-                "right"
-            ),
-            (
                 "Chef",
-                "\"Unverified ingredients don't touch my kitchen. Where is the lab report?\"",
+                "\"Unverified ingredients don't touch my kitchen, mark it with caution tape.\"",
                 (220, 100, 90),
-                self.chef_thinking,
-                "left"
-            ),
-            (
-                "Supplier",
-                "\"Still waiting on the lab. Just hold onto it for now, Chef.\"",
-                (235, 165, 90),
-                self.supplier_tex,
-                "right"
-            ),
-            (
-                "Chef",
-                "\"Mark it with caution tape: DO NOT USE IN PREPARATION.\"",
-                (210, 175, 120),
                 self.chef_thinking,
                 "left"
             ),
@@ -234,6 +195,9 @@ class Scene2View(BaseGameView):
     def _on_dialogue_finished(self):
         """Called when main dialogue finishes: prompt player to attach the caution label!"""
         self.phase = PHASE_S02_ATTACH_LABEL
+        self.is_dragging_tape = False
+        self.is_returning_tape = False
+        self.tape_pos = list(self.tape_base_pos)
         self.audio.play("paper_slide", volume_scale=0.6)
 
     # ---------------------------------------------------------------- Update Loop
@@ -277,8 +241,8 @@ class Scene2View(BaseGameView):
     def _is_tape_over_target(self) -> bool:
         """Strict hit check: Tape center must be dragged inside the designated box target area."""
         # Box center: (self.box_cx, self.box_cy), box_w = 180, box_h = 121
-        hw = 90.0
-        hh = 65.0
+        hw = 95.0 * self.aspect_ratio_correction
+        hh = 70.0
         return (abs(self.tape_pos[0] - self.box_cx) <= hw and abs(self.tape_pos[1] - self.box_cy) <= hh)
 
     # ---------------------------------------------------------------- Draw Loop
@@ -307,7 +271,7 @@ class Scene2View(BaseGameView):
         )
 
         # 2. Chef behind the island table (Natural hero proportion)
-        current_chef_tex = self.chef_thinking if self.dialogue.current_idx >= 5 or self.is_box_sealed else self.chef_normal
+        current_chef_tex = self.chef_thinking if self.dialogue.current_idx >= 3 or self.is_box_sealed else self.chef_normal
         chef_cx = 580
         chef_cy = 398
         chef_w = 230 * corr
@@ -436,9 +400,9 @@ class Scene2View(BaseGameView):
         """Draw interactive caution tape widget that the player must strictly drag onto the carton."""
         # Top banner instruction
         top_y = SCREEN_HEIGHT - 45
-        arcade.draw_rect_filled(arcade.XYWH(SCREEN_WIDTH / 2, top_y, 680 * corr, 36), (18, 16, 24, 235))
-        arcade.draw_rect_outline(arcade.XYWH(SCREEN_WIDTH / 2, top_y, 680 * corr, 36), (255, 215, 80), 2.0)
-        arcade.draw_text("[ DRAG TAPE ONTO BOX · OR PRESS E / SPACE / CLICK TO SEAL ]",
+        arcade.draw_rect_filled(arcade.XYWH(SCREEN_WIDTH / 2, top_y, 660 * corr, 36), (18, 16, 24, 235))
+        arcade.draw_rect_outline(arcade.XYWH(SCREEN_WIDTH / 2, top_y, 660 * corr, 36), (255, 215, 80), 2.0)
+        arcade.draw_text("[ DRAG & DROP: DRAG CAUTION TAPE DIRECTLY ONTO SAMPLE BOX ]",
                          SCREEN_WIDTH / 2, top_y - 6, (255, 225, 120), 11.5, anchor_x="center", bold=True)
 
         # Draw Tape Widget
@@ -532,8 +496,10 @@ class Scene2View(BaseGameView):
             text_y -= 18
 
         # Close prompt
-        arcade.draw_text("[ PRESS  SPACE  /  ENTER  OR  CLICK  TO  CONTINUE ]",
-                         cx, cy - mh / 2 + 30, (255, 215, 80), 13, anchor_x="center", bold=True)
+        pulse = math.sin(getattr(self, "inspect_timer", 0.0) * 4.5)
+        alpha = int(170 + 75 * pulse)
+        arcade.draw_text("[ SPACE / ENTER / CLICK to continue ]",
+                         cx, cy - mh / 2 + 25, (215, 203, 190, alpha), 12, anchor_x="center", anchor_y="center")
 
     # ---------------------------------------------------------------- Input Handling
     def on_key_press(self, key, modifiers):
@@ -554,12 +520,8 @@ class Scene2View(BaseGameView):
                 self._trigger_phone_call_event()
             return
 
-        # In sealing phase: SPACE / ENTER / E affixes caution seal! (unskippable for first 1.0s)
+        # In sealing phase: MUST physically drag with mouse! Key presses do NOT bypass dragging!
         if self.phase == PHASE_S02_ATTACH_LABEL and not self.is_box_sealed:
-            if getattr(self, "attach_timer", 0.0) < 1.0:
-                return
-            if key in (arcade.key.SPACE, arcade.key.ENTER, arcade.key.E):
-                self._apply_seal_to_box()
             return
 
         # Advance main dialogue
@@ -592,20 +554,19 @@ class Scene2View(BaseGameView):
             self._trigger_phone_call_event()
             return
 
-        # Interactive sealing phase
+        # Interactive sealing phase (Strict Drag & Drop ONLY)
         if self.phase == PHASE_S02_ATTACH_LABEL and not self.is_box_sealed:
             vx, vy = self.to_virtual_coords(x, y)
             tx, ty = self.tape_pos
-            # Click & hold on tape to drag
-            if abs(vx - tx) <= 150 and abs(vy - ty) <= 35:
+            tw, th = 280 * self.aspect_ratio_correction, 56
+            # MUST click & hold directly on the tape widget at bottom to start dragging
+            if abs(vx - tx) <= tw / 2 + 15 and abs(vy - ty) <= th / 2 + 15:
                 self.is_dragging_tape = True
                 self.is_returning_tape = False
                 self.drag_offset_x = vx - tx
                 self.drag_offset_y = vy - ty
                 self.audio.play("paper_slide", volume_scale=0.5)
-                return
-            # Click directly on carton box target area or click anywhere to seal
-            self._apply_seal_to_box()
+            # Clicking anywhere else (empty space, table, chef, carton) DOES NOTHING!
             return
 
         # Click to advance dialogue

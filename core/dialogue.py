@@ -43,28 +43,19 @@ class AvatarRegistry:
         tex = None
         try:
             if any(k in sp for k in ("investigator", "detective", "interrogator")):
-                # Check for investigator texture or use sleek authority silhouette
-                path = ASSETS_DIR / "Scene 4" / "Investigator.png"
-                if not path.exists():
-                    path = ASSETS_DIR / "characters" / "modern" / "char_down_idle.png"
+                path = ASSETS_DIR / "characters" / "modern" / "char_down_idle.png"
                 if path.exists():
                     tex = arcade.load_texture(path)
             elif any(k in sp for k in ("colleague", "apprentice")):
                 path = ASSETS_DIR / "Scene 1" / "Apprentice_Dialogue_Full.png"
-                if not path.exists():
-                    path = ASSETS_DIR / "Scene 1" / "Chief_Apprentice_Worry_Clean.png"
                 if path.exists():
                     tex = arcade.load_texture(path)
             elif "supplier" in sp:
                 path = ASSETS_DIR / "Scene 2" / "Supplier_Flipped.png"
-                if not path.exists():
-                    path = ASSETS_DIR / "Scene 1" / "Supplier_Flipped.png"
                 if path.exists():
                     tex = arcade.load_texture(path)
             elif any(k in sp for k in ("girl", "princess", "your highness")):
                 path = ASSETS_DIR / "princess_v2" / "princess_standing_ring_trimmed.png"
-                if not path.exists():
-                    path = ASSETS_DIR / "characters" / "_source_concept_art" / "girl_middle_ages.png"
                 if path.exists():
                     tex = arcade.load_texture(path)
             elif any(k in sp for k in ("hunter", "savage")):
@@ -73,8 +64,6 @@ class AvatarRegistry:
                     tex = arcade.load_texture(path)
             elif any(k in sp for k in ("tribe", "guard", "elder", "villager")):
                 path = ASSETS_DIR / "characters" / "tribe_guard_a" / "char_down_idle.png"
-                if not path.exists():
-                    path = ASSETS_DIR / "characters" / "tribe_a" / "char_down_idle.png"
                 if path.exists():
                     tex = arcade.load_texture(path)
             elif any(k in sp for k in ("astronaut", "researcher", "scientist")):
@@ -83,8 +72,6 @@ class AvatarRegistry:
                     tex = arcade.load_texture(path)
             elif any(k in sp for k in ("wife", "family", "mother", "homeowner")):
                 path = ASSETS_DIR / "endings" / "happy_ending" / "wife_kitchen_wide.png"
-                if not path.exists():
-                    path = ASSETS_DIR / "characters" / "_source_concept_art" / "girl_middle_ages.png"
                 if path.exists():
                     tex = arcade.load_texture(path)
             elif any(k in sp for k in ("chef", "cook", "me")):

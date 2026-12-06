@@ -13,7 +13,7 @@ class RoyalWorkstation:
         self.regions=[]
         self.washed=0.0
         self.wash_hold=False
-        self.textures={n:arcade.load_texture(asset_dir/'workstation_v2'/(n+'.png')) for n in ('wash_basin','washing_hands','wash_background','prep_board')}
+        self.textures={n:arcade.load_texture(asset_dir/'workstation_v2'/(n+'.png')) for n in ('wash_basin','washing_hands','wash_background')}
 
     def stop_input(self):
         self.selected=None;self.loaded=False;self.wash_hold=False

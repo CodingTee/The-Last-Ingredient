@@ -252,8 +252,8 @@ class BaseGameView(arcade.View):
             return
         self._crash_logged = True
         try:
-            from pathlib import Path
-            path = Path(__file__).resolve().parent.parent / "game_error.log"
+            from core.constants import USER_DATA_DIR
+            path = USER_DATA_DIR / "game_error.log"
             with open(path, "a", encoding="utf-8") as f:
                 f.write("=" * 70 + "\n")
                 f.write(tb_text + "\n")

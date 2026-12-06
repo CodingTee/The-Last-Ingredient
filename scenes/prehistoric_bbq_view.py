@@ -12,8 +12,10 @@ from core.base_view import BaseGameView
 from core.audio import AudioManager
 from core.prehistoric_meal import RoastMeal
 
-ROOT = Path(__file__).resolve().parent.parent
-ART = ROOT / 'assets' / 'prehistoric' / 'cooking_v2'
+from core.constants import GAME_ROOT, ASSETS_DIR
+
+ROOT = GAME_ROOT
+ART = ASSETS_DIR / 'prehistoric' / 'cooking_v2'
 RACK_CENTER = (640., 325.)
 RACK_WIDTH = 720.
 RACK_SPREAD = 55.  # Move each unchanged-size support outward.
@@ -67,25 +69,24 @@ class BBQCookingView(BaseGameView):
         self.layers = arcade.SpriteList()
         self.texts = {}
         for name in ('plate', 'knife', 'fan', 'slab', 'raw', 'half', 'done', 'slices',
-                     'spit', 'whistle', 'beast', 'hands', 'guard_accept', 'guard_eat',
-                     'guard_kneel', 'guard_down', 'wound', 'clock', 'beast_card', 'crown_card'):
+                     'whistle', 'beast', 'hands', 'guard_accept', 'guard_eat',
+                     'guard_kneel', 'guard_down'):
             self.add_sprite(name, ART / (name + '.png'))
         self.add_sprite('spit_supports', ART / 'spit_supports.png')
         self.add_sprite('spit_fork_front', ART / 'spit_fork_front.png')
-        for name in ('empty','raw_a','half_a','done_a','turn_45','turn_90','turn_135','raw_b','half_b','done_b'):
+        for name in ('empty','raw_a','turn_45','turn_90','turn_135','raw_b'):
             self.add_sprite('mounted_' + name, ART / ('mounted_' + name + '.png'))
         self.setup_rack_parts()
         self.setup_roast_materials()
         self.add_sprite('plate_slices', ART / 'slices.png')
         self.add_sprite('drag_slices', ART / 'slices.png')
-        for name in ('guard_b_accept','guard_b_eat','guard_b_kneel','guard_b_down'):
+        for name in ('guard_b_accept','guard_b_eat','guard_b_kneel'):
             path = ART / (name + '.png')
             if path.exists(): self.add_sprite(name,path)
         # Same locations as Scene 11: face north from the hearth; south at the gate.
         # Backgrounds are empty plates; all cooking props remain independent sprites.
         for name in ('camp', 'gate'):
             self.add_sprite(name, ART / (name + '_village_bg.png'))
-        self.add_sprite('home', ROOT / 'assets' / 'Scene 6' / 'Background Dark.png')
         self.fire = []
         for i, path in enumerate(sorted((ROOT/'assets/prehistoric/campfire_frames').glob('frame_*.png'))):
             name = 'fire_' + str(i)
@@ -99,6 +100,10 @@ class BBQCookingView(BaseGameView):
 
     def on_show_view(self):
         super().on_show_view()
+        if self.return_view and "11" in self.return_view.__class__.__name__:
+            self.audio.play_bgm("forest", volume=0.18)
+        else:
+            self.audio.play_bgm("prehistoric", volume=0.18)
         self.window.push_handlers(on_deactivate=self.stop_input)
 
     def on_hide_view(self):
@@ -160,7 +165,7 @@ class BBQCookingView(BaseGameView):
         self.rack_hardware_names = []
         self.rack_hardware_start = {}
         self.rack_meat_offsets = {}
-        for key in ('empty','raw_a','half_a','done_a','turn_45','turn_90','turn_135','raw_b','half_b','done_b'):
+        for key in ('empty','raw_a','turn_45','turn_90','turn_135','raw_b'):
             tex = self.sprites['mounted_' + key].texture
             # Only the external collar and crank belong in front of the fork.
             # Find the collar after the thin exposed shaft, excluding the roast.
@@ -381,12 +386,15 @@ class BBQCookingView(BaseGameView):
                 self.elapsed=0.
                 self.next_batch_t=None
         if self.mode=='alarm':
+            if self.elapsed == 0.0:
+                self.audio.stop_bgm()
             self.elapsed+=dt
             for time,key,sound in ((0,'impact','car_crash_impact'),(3,'whistle','click'),(6,'mother','thunder'),(11,'wake','clock_chime')):
                 if self.elapsed>=time and key not in self.events:
                     self.events.add(key)
                     self.sound(sound)
             if self.elapsed>=12:
+                self.audio.stop_bgm()
                 from scenes.scene_13_view import Scene13View
 
                 self.meal.stage = 'wake'
@@ -414,9 +422,6 @@ class BBQCookingView(BaseGameView):
         self.mouse=(x,y)
         self.start=(x,y)
         self.stroke=0.
-        if self.mode=='wake':
-            if self.hit(x,y,865,365,205,310): self.advance()
-            return
         if self.mode=='alarm': return
         if self.dialogue:
             self.dialogue=False
@@ -515,7 +520,6 @@ class BBQCookingView(BaseGameView):
         if key in (arcade.key.ENTER,arcade.key.SPACE,arcade.key.E):
             if self.dialogue:self.dialogue=False
             elif self.mode=='handoff' and self.handoff_done:self.leave()
-            elif self.mode=='wake':self.advance()
 
     def leave(self):
         self.stop_input()
@@ -540,7 +544,6 @@ class BBQCookingView(BaseGameView):
         for s in self.sprites.values():s.visible=False
         if self.mode=='cook':self.compose_cooking()
         elif self.mode in ('handoff','alarm'):self.compose_gate()
-        elif self.mode=='wake':self.compose_wake()
         self.layers.draw()
         if self.mode=='cook':
             self.draw_particles()
@@ -550,10 +553,6 @@ class BBQCookingView(BaseGameView):
                          '"At last. Something worth eating tonight."\nThe others are still preparing dinner. Return to the hearth for the next batch.\n[Click / E] Return to the village' if self.handoff_done else
                          'Two guards watch the entrance, bone whistles at their waists.\nDrag the loaded platter into their hands.')
         elif self.mode=='alarm':self.alarm_hud()
-        elif self.mode=='wake':
-            self.label('time','03:00',640,655,35,anchor='center')
-            self.caption('THREE IN THE MORNING',
-                         'You wake at the modern table, clutching your throat.\n"The guards... They did not even get to sound the alarm."\nThe Beast has faded. The Crown catches the candlelight.\n[Click the Crown / Enter] Continue the royal memory')
         if self.mode=='alarm' and self.elapsed>10:
             arcade.draw_rect_filled(arcade.XYWH(640,360,1280,900),(0,0,0,min(255,int((self.elapsed-10)*130))))
         self.draw_pause_overlay()
@@ -650,13 +649,6 @@ class BBQCookingView(BaseGameView):
                 self.show('beast',650,430,920,alpha=min(255,(e-6)*150))
                 self.sprites['beast'].color=(40,46,40)
         self.order(['gate','beast','guard_accept','guard_eat','guard_kneel','guard_down','guard_second','whistle','hands','plate','slices'])
-
-    def compose_wake(self):
-        self.background('home')
-        self.show('clock',640,530,160)
-        self.show('beast_card',425,360,190, -8,130)
-        self.show('crown_card',865,360,200,5,220+35*math.sin(self.t*3))
-        self.order(['home','clock','beast_card','crown_card'])
 
     def mini_meter(self, cx, cy, title, value, scorch=0., is_active=True):
         val = max(0.0, min(1.0, value))

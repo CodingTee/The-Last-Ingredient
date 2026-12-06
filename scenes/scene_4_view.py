@@ -114,6 +114,10 @@ class Scene4View(BaseGameView):
         # Start initial dialogue sequence
         self._start_part1_dialogue()
 
+    def on_show_view(self):
+        super().on_show_view()
+        self.audio.play_bgm("modern_rainy", volume=0.18)
+
     # ---------------------------------------------------------------- Script & Sequences
     def _start_part1_dialogue(self):
         """Part 1: The opening statement and presentation of forensic findings."""
@@ -122,12 +126,7 @@ class Scene4View(BaseGameView):
         script = [
             (
                 "Investigator",
-                "\"The substance from your kitchen line wasn't food. It's a military-grade neurotoxin.\"",
-                (235, 140, 130)
-            ),
-            (
-                "Investigator",
-                "\"Take the microscope. Inspect the crystalline lattice yourself.\"",
+                "\"The substance seized from your kitchen is a lethal neurotoxin. Look through the lens yourself.\"",
                 (235, 140, 130)
             ),
         ]
@@ -178,6 +177,7 @@ class Scene4View(BaseGameView):
     def _on_part2_finished(self):
         """Trigger branching psychological response (Interaction B)."""
         self.phase = PHASE_CHOICE_BRANCH
+        self.choice_hovered = None
 
     def _choose_branch(self, branch_idx: int):
         """Handle player's dialogue choice."""
@@ -187,12 +187,12 @@ class Scene4View(BaseGameView):
             branch_script = [
                 (
                     "Chef",
-                    "\"I thought the outer carton was genuine! I never imagined someone would disguise lethal poison as seasoning!\"",
+                    "\"The box looked genuine! I had no idea someone disguised poison as seasoning!\"",
                     (240, 215, 160)
                 ),
                 (
                     "Investigator",
-                    "\"Ignorance is no defense when someone dies on your dining floor. You knew the warning label was torn, yet you left it in reach.\"",
+                    "\"Ignorance won't bring a dead man back. You left an unverified carton in reach.\"",
                     (235, 140, 130)
                 ),
             ]
@@ -201,12 +201,12 @@ class Scene4View(BaseGameView):
             branch_script = [
                 (
                     "Chef",
-                    "\"It was my arrogance... I was obsessing over that missing flavor, and I gambled with an untested sample.\"",
+                    "\"It was my obsession... I wanted that flavor so badly that I gambled.\"",
                     (240, 215, 160)
                 ),
                 (
                     "Investigator",
-                    "\"At least you spare us hollow excuses. But remorse will not resurrect the patron, nor will it satisfy the courts.\"",
+                    "\"Save your remorse for the judge. A customer is dead.\"",
                     (235, 140, 130)
                 ),
             ]
@@ -240,12 +240,7 @@ class Scene4View(BaseGameView):
         script = [
             (
                 "Narrator",
-                "The restaurant doors were padlocked. Decades of savings were liquidated under crushing debt.",
-                (215, 210, 200)
-            ),
-            (
-                "Narrator",
-                "Surrendering his keys to the liquidator, he stepped out into the freezing rain.",
+                "Doors padlocked, lifelong savings wiped out. Carrying only his guilt, he stepped into the freezing rain.",
                 (215, 210, 200)
             ),
         ]
@@ -626,7 +621,7 @@ class Scene4View(BaseGameView):
         arcade.draw_rect_filled(arcade.XYWH(cx, c0_y, bw, bh), bg0)
         arcade.draw_rect_outline(arcade.XYWH(cx, c0_y, bw, bh), border0, 2.0)
         arcade.draw_text("[ A: Plead Ignorance ]", cx - bw / 2 + 18, c0_y + 8, (255, 215, 100), 12, bold=True)
-        arcade.draw_text("\"I thought the carton was genuine! I never imagined someone would disguise poison!\"", cx - bw / 2 + 18, c0_y - 12, (255, 255, 255), 11, bold=True)
+        arcade.draw_text("\"The box looked genuine! I had no idea someone disguised poison!\"", cx - bw / 2 + 18, c0_y - 12, (255, 255, 255), 11, bold=True)
 
         # Choice 1: Face the Blame
         c1_y = cy - 38
@@ -635,7 +630,7 @@ class Scene4View(BaseGameView):
         arcade.draw_rect_filled(arcade.XYWH(cx, c1_y, bw, bh), bg1)
         arcade.draw_rect_outline(arcade.XYWH(cx, c1_y, bw, bh), border1, 2.0)
         arcade.draw_text("[ B: Face the Blame ]", cx - bw / 2 + 18, c1_y + 8, (255, 130, 120), 12, bold=True)
-        arcade.draw_text("\"It was my arrogance... I wanted a flawless taste, and I ignored the torn label.\"", cx - bw / 2 + 18, c1_y - 12, (255, 255, 255), 11, bold=True)
+        arcade.draw_text("\"It was my obsession... I wanted that flavor so badly that I gambled.\"", cx - bw / 2 + 18, c1_y - 12, (255, 255, 255), 11, bold=True)
 
     # ---------------------------------------------------------------- Interaction A: Document Signing
     def _draw_document_signing_modal(self, corr: float):
@@ -747,20 +742,17 @@ class Scene4View(BaseGameView):
             arcade.draw_text("▶  [ SURRENDER KEYS & ACCEPT FATE ]", cx, acc_y - 6, (255, 235, 230, int(255 * pulse)), 12, anchor_x="center", bold=True)
 
     def _draw_proceed_prompt_button(self, corr: float):
-        """Draw button prompting the player to step out into the rainy street."""
-        pulse = math.sin(self.t * 3.5) * 0.25 + 0.75
-        bx = SCREEN_WIDTH / 2
-        by = 80
-        bw = 640 * corr
-        bh = 50
-
-        arcade.draw_rect_filled(arcade.XYWH(bx, by, bw, bh), (18, 22, 34, int(230 * pulse)))
-        arcade.draw_rect_outline(arcade.XYWH(bx, by, bw, bh), (COLOR_GOLD[0], COLOR_GOLD[1], COLOR_GOLD[2], int(255 * pulse)), 2.0)
+        """Draw minimalist subtle prompt at bottom to step out into the rainy street."""
+        pulse = math.sin(self.t * 4.5)
+        alpha = int(170 + 75 * pulse)
         arcade.draw_text(
-            "▶  [ CLICK or press SPACE to step into the Rainy Street ]",
-            bx, by - 6,
-            (255, 255, 255, int(255 * pulse)),
-            14, anchor_x="center", bold=True
+            "[ SPACE / ENTER / CLICK to continue ]",
+            SCREEN_WIDTH / 2,
+            28,
+            (215, 203, 190, alpha),
+            12,
+            anchor_x="center",
+            anchor_y="center"
         )
 
     # ---------------------------------------------------------------- Input Handlers
@@ -853,9 +845,14 @@ class Scene4View(BaseGameView):
                 return
 
         elif self.phase == PHASE_CHOICE_BRANCH:
-            if self.choice_hovered is not None:
-                self._choose_branch(self.choice_hovered)
-                return
+            cx = SCREEN_WIDTH / 2
+            bw = 540 * corr
+            if abs(vx - cx) <= bw / 2:
+                if abs(vy - 171) <= 27:
+                    self._choose_branch(0)
+                elif abs(vy - 107) <= 27:
+                    self._choose_branch(1)
+            return
 
         elif self.phase == PHASE_SIGN_DOCUMENT:
             cx = SCREEN_WIDTH / 2

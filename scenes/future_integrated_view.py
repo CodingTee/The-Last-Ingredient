@@ -150,9 +150,18 @@ class FutureLabView(BaseGameView):
         self._texts = {}
         self.investigation = FutureInvestigationUI(self)
 
+    def _investigation_disabled(self) -> bool:
+        """Once the nutrient block has been synthesized/consumed, clue investigation ends."""
+        return bool(self.nutrient_consumed or self.cooking_complete)
+
     def on_show_view(self):
         super().on_show_view()
+        self.audio.play_bgm("future", volume=0.16)
         self.keys.clear()
+        if self._investigation_disabled():
+            self.panel = None
+            self.showing_realisation = False
+            self.nearest = None
         self._fit_world()
         if self.start_branch:
             branch = self.start_branch
@@ -206,7 +215,8 @@ class FutureLabView(BaseGameView):
 
         mx = int(bool(self.keys & {arcade.key.D, arcade.key.RIGHT})) - int(bool(self.keys & {arcade.key.A, arcade.key.LEFT}))
         my = int(bool(self.keys & {arcade.key.W, arcade.key.UP})) - int(bool(self.keys & {arcade.key.S, arcade.key.DOWN}))
-        self.player.update(dt, mx, my, bounds=(125, 1860, 72 + FEET_OFFSET, 441 + FEET_OFFSET), obstacles=self.obstacles)
+        is_sprint = bool(self.keys & {arcade.key.LSHIFT, arcade.key.RSHIFT})
+        self.player.update(dt, mx, my, bounds=(125, 1860, 72 + FEET_OFFSET, 441 + FEET_OFFSET), obstacles=self.obstacles, sprint=is_sprint)
 
         feet = self.player.y - FEET_OFFSET
         edge = max(125, 125 + (feet - 290) * 1.2)
@@ -226,7 +236,11 @@ class FutureLabView(BaseGameView):
                 return min(_seg(220.0, 340.0, 290.0, 350.0), _seg(290.0, 350.0, 470.0, 470.0))
             return math.hypot(self.player.x - s[2][0], feet - s[2][1])
 
-        best = min(STATIONS, key=_station_dist)
+        active_stations = [
+            s for s in STATIONS
+            if not (self._investigation_disabled() and s[0] in EVIDENCE)
+        ]
+        best = min(active_stations, key=_station_dist)
         self.nearest = best if _station_dist(best) < 125 else None
 
     def _draw_layer(self, item, texture):
@@ -366,6 +380,15 @@ class FutureLabView(BaseGameView):
     # Evidence HUD
     # -------------------------------------------------------------------------
     def _draw_evidence_hud(self, w: float, h: float):
+        if self._investigation_disabled():
+            bx = w - 210
+            by = h - 42
+            arcade.draw_rect_filled(arcade.XYWH(bx, by, 390, 52), (10, 18, 28, 220))
+            arcade.draw_rect_outline(arcade.XYWH(bx, by, 390, 52), (96, 207, 231, 200), 1.8)
+            self._text("TRANSIT RATION CONSUMED", bx - 180, by + 10, 11, COLOR_GOLD, bold=True)
+            self._text("PROCEED TO PHYSICAL JUMP CAPSULE", bx - 180, by - 11, 11, (140, 235, 255), bold=True)
+            return
+
         bx = w - 210
         by = h - 55
         arcade.draw_rect_filled(arcade.XYWH(bx, by, 390, 78), (10, 18, 28, 220))
@@ -493,7 +516,7 @@ class FutureLabView(BaseGameView):
             self.keys.clear()
             return
 
-        if key == arcade.key.R and self._all_evidence():
+        if key == arcade.key.R and self._all_evidence() and not self._investigation_disabled():
             self._begin_realisation()
             return
 
@@ -550,6 +573,8 @@ class FutureLabView(BaseGameView):
         return self.evidence_wound and self.evidence_salt_jar and self.evidence_modern
 
     def _open_panel(self, station):
+        if self._investigation_disabled() and station[0] in EVIDENCE:
+            return
         self.panel = station
         self.investigation.page = 0
         self.investigation.showing_image = False
@@ -670,12 +695,19 @@ class FutureLabView(BaseGameView):
         self.panel = None
         self.keys.clear()
         if not self.truth_understood:
-            self._show_notice(
-                "Consciousness Return — Coordinates Locked",
-                "Primary terminal locked. Unverified temporal anomalies detected.\n\n"
-                "Investigate the three laboratory workstations (Holographic Analysis, "
-                "Chemical Sample, Research Archive) before initiating return."
-            )
+            if self._investigation_disabled():
+                self._show_notice(
+                    "Consciousness Return — Locked",
+                    "Physical transit protocol is already active.\n\n"
+                    "Proceed to the Physical Jump Capsule to initiate departure."
+                )
+            else:
+                self._show_notice(
+                    "Consciousness Return — Coordinates Locked",
+                    "Primary terminal locked. Unverified temporal anomalies detected.\n\n"
+                    "Investigate the three laboratory workstations (Holographic Analysis, "
+                    "Chemical Sample, Research Archive) before initiating return."
+                )
         else:
             self._show_notice(
                 "Consciousness Return — Preparation",

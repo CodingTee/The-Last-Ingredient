@@ -30,13 +30,8 @@ class B03ArrivalView(BaseGameView):
         folder = ASSETS_DIR / 'endings' / 'bad_ending' / 'b03_arrival'
         self.full = arcade.load_texture(folder / 'arrival_16x10.png')
         self.wide = arcade.load_texture(folder / 'arrival_16x9.png')
-        crop_path = folder / 'character_occlusion_crop.png'
-        if crop_path.exists():
-            self.character = arcade.load_texture(crop_path)
-            self.char_cropped = True
-        else:
-            self.character = arcade.load_texture(folder / 'character_occlusion.png')
-            self.char_cropped = False
+        self.character = arcade.load_texture(folder / 'character_occlusion_crop.png')
+        self.char_cropped = True
         self.pov_full = arcade.load_texture(folder / 'pov_forest_16x10.png')
         self.pov_wide = arcade.load_texture(folder / 'pov_forest_16x9.png')
         self.dinosaur = distance_texture(arcade.load_texture(folder / 'distant_dinosaur.png'),far=True)

@@ -56,6 +56,7 @@ class SpriteStationView(BaseGameView):
 
     def on_show_view(self):
         super().on_show_view()
+        self.audio.play_bgm("future", volume=0.16)
         self.fit()
         self.fade = 1.
         self.window.push_handlers(on_deactivate=self._lost_focus)
@@ -181,13 +182,13 @@ class NutrientPrepView(SpriteStationView):
     def __init__(self, laboratory):
         super().__init__(laboratory,
             ['mold', 'press', 'shield', 'tray', 'scanner', 'base', 'gel', 'binder', 'gantry',
-             'mixture', 'block', 'hand', 'arm_fixed', 'spoon', 'grain_pile', 'slurry',
+             'block', 'hand', 'grain_pile',
              'crystal', 'crystal_stream', 'mix_gel', 'mix_crystal', 'mix_bound', 'stirred_paste',
              'grain_stream', 'gel_stream', 'water_stream', 'base_open', 'binder_open',
-             'block_bite1', 'block_bite2'], 'station')
+             'block_bite1', 'block_bite2'], 'counter_be')
         for name in (*CONSOLE_ART, *LIFT_ART, *ARM_ART):
             self.images[name] = arcade.Sprite(HE_ART / (name + '.png'))
-        self.images['counter'] = arcade.Sprite(ART / 'counter_be.png')
+        self.images['counter'] = self.images['counter_be']
         self.background_name = 'counter'
         self.console_open = True
         self.console_hint = False

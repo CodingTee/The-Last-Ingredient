@@ -91,7 +91,9 @@ class RoyalSeasoning:
                 self.return_stride = 0.0
                 self.return_facing = facing
         old = self.return_progress
-        self.return_progress = min(1, max(0, old + (forward - backward) * dt * .34))
+        is_sprint = bool(v.walk_keys & {arcade.key.LSHIFT, arcade.key.RSHIFT})
+        speed_mult = 1.6 if is_sprint else 1.0
+        self.return_progress = min(1, max(0, old + (forward - backward) * dt * .34 * speed_mult))
         if not self.warp_triggered and self.return_progress >= self.WARP_POINT:
             self.return_progress = self.WARP_POINT
             self.warp_triggered = True

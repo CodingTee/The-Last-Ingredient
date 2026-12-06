@@ -80,6 +80,7 @@ class Scene3View(BaseGameView):
 
     def on_show_view(self):
         super().on_show_view()
+        self.audio.play_bgm("scene_3_bgm", volume=0.12)
         # Reset state upon entering view
         self.montage_timer = 0.0
         self.revealed_panels = 0
@@ -291,27 +292,16 @@ class Scene3View(BaseGameView):
 
         # 7. Post-Dialogue Next Scene Prompt
         if self.montage_completed and not self.transitioning:
-            pulse = math.sin(self.t * 3.5) * 0.3 + 0.7
-            box_w = 540
-            box_h = 44
-            box_y = 65
-            arcade.draw_rect_filled(
-                arcade.XYWH(SCREEN_WIDTH / 2, box_y, box_w, box_h),
-                (14, 18, 28, int(220 * pulse))
-            )
-            arcade.draw_rect_outline(
-                arcade.XYWH(SCREEN_WIDTH / 2, box_y, box_w, box_h),
-                (COLOR_GOLD[0], COLOR_GOLD[1], COLOR_GOLD[2], int(255 * pulse)),
-                1.5
-            )
+            pulse = math.sin(self.t * 4.5)
+            alpha = int(170 + 75 * pulse)
             arcade.draw_text(
-                "▶  [ CLICK or press SPACE to enter Chapter One ]",
+                "[ SPACE / ENTER / CLICK to continue ]",
                 SCREEN_WIDTH / 2,
-                box_y - 6,
-                (255, 240, 210, int(255 * pulse)),
-                13,
+                28,
+                (215, 203, 190, alpha),
+                12,
                 anchor_x="center",
-                bold=True
+                anchor_y="center"
             )
 
         # 8. Fade-to-black transition overlay

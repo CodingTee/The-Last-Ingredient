@@ -26,7 +26,7 @@ SPRITES=('pot_empty','pan_empty','bowl_empty','noodles_dry','eggs_carton','oil_b
 
  'egg_raw','egg_fried','shell_half','shell_fragment','ladle','chopsticks','spatula',
 
- 'knife','cutting_board','shell_saucer','burner_knob','water_surface','noodles_cooked','bowl_soup','broth_surface','pot_noodles_block','pot_noodles_soft','pot_noodles_golden','pot_broth_golden','pan_oiled','bowl_broth','bowl_noodles','bowl_egg','bowl_broth_noodles','bowl_broth_egg','bowl_noodles_egg','eggs_carton_one','egg_whole','shell_pair','faucet_valve_closed','faucet_valve_open')
+ 'knife','cutting_board','shell_saucer','burner_knob','noodles_cooked','bowl_soup','broth_surface','pot_noodles_block','pot_noodles_soft','pot_noodles_golden','pot_broth_golden','pan_oiled','bowl_broth','bowl_noodles','bowl_egg','bowl_broth_noodles','bowl_broth_egg','bowl_noodles_egg','eggs_carton_one','egg_whole','shell_pair','faucet_valve_closed','faucet_valve_open')
 
 POT_FILL_FRAMES = ("pot_empty", *(f"pot_water_{index}" for index in range(1, 6)))
 
@@ -132,7 +132,14 @@ class KitchenSpriteRenderer:
 
         }
 
-        self.bg={n:arcade.load_texture(SCENE_7_DIR/'backgrounds'/(n+'.png')) for n in ('kitchen','sink_background','stove_background','prep_background','pantry_background','fridge_background')}
+        self.bg = {
+            'kitchen': arcade.load_texture(SCENE_7_DIR / 'backgrounds/kitchen_refined.png'),
+            'sink_background': arcade.load_texture(SCENE_7_DIR / 'backgrounds/sink_right_valve_plate.png'),
+            'stove_background': arcade.load_texture(SCENE_7_DIR / 'backgrounds/stove_controls_blank.png'),
+            'prep_background': arcade.load_texture(SCENE_7_DIR / 'backgrounds/prep_background.png'),
+            'pantry_background': arcade.load_texture(SCENE_7_DIR / 'backgrounds/pantry_background.png'),
+            'fridge_background': arcade.load_texture(SCENE_7_DIR / 'backgrounds/fridge_background.png'),
+        }
 
         valve_names = ('faucet_valve_closed', 'faucet_valve_open')
         bounds = []
@@ -145,9 +152,6 @@ class KitchenSpriteRenderer:
         bottom = max(box[3] for box in bounds)
         for name in valve_names:
             self.tex[name] = self.tex[name].crop(left, top, right-left, bottom-top)
-        self.bg['sink_background'] = arcade.load_texture(SCENE_7_DIR/'backgrounds/sink_right_valve_plate.png')
-        self.bg['stove_background']=arcade.load_texture(SCENE_7_DIR/'backgrounds/stove_controls_blank.png')
-        self.bg['kitchen']=arcade.load_texture(SCENE_7_DIR/'backgrounds/kitchen_refined.png')
 
         self.map_pass=False
 
@@ -156,12 +160,10 @@ class KitchenSpriteRenderer:
 
         sw_file = SCENE_7_DIR / 'sprites/world/kitchen_wall_switch.png'
         glow_file = SCENE_7_DIR / 'sprites/world/kitchen_wall_switch_outline.png'
-        self.light_switch = arcade.load_texture(str(sw_file if sw_file.exists() else SCENE_7_DIR / 'sprites/kitchen_wall_switch.png'))
+        self.light_switch = arcade.load_texture(str(sw_file))
         self.light_switch_glow = arcade.load_texture(str(glow_file)) if glow_file.exists() else None
 
         arrow_file = SCENE_7_DIR / 'sprites/world/switch_hint_arrow.png'
-        if not arrow_file.exists():
-            arrow_file = ROOT / 'assets/he_cooking/switch_hint_arrow.png'
         self.switch_hint_arrow = arcade.load_texture(str(arrow_file))
 
         self.kitchen_night_masks = {state: make_kitchen_night_mask(state) for state in (False, True)}

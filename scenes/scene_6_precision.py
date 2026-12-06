@@ -11,20 +11,22 @@ class PrecisionEnvironment:
     def __init__(self,view,folder):
         self.view=view; self.folder=folder
         self.items=json.loads((folder/'manifest.json').read_text())
+        self.labels={'sofa':'Sit Down on Sofa','floor_lamp':'Toggle Floor Lamp','remote':'Use Dining Lamp Remote',
+          'window_left':'Open / Close West Curtains','window_right':'Open / Close East Curtains',
+          'fireplace':'Examine Hearth & Trophy','bookshelf':'Examine Books'}
         self.tex={};self.glow={};self.lights={};self.object_lights={};self.curtains={}
         for name in self.items:
-            self.tex[name]=arcade.load_texture(folder/(name+'.png'))
-            self.glow[name]=arcade.load_texture(folder/(name+'_outline.png'))
-            self.object_lights[name]={k:arcade.load_texture(folder/(name+'_'+k+'_add.png')) for k in KEYS}
+            if name not in ('remote','window_left','window_right'):
+                self.tex[name]=arcade.load_texture(folder/(name+'.png'))
+                self.object_lights[name]={k:arcade.load_texture(folder/(name+'_'+k+'_add.png')) for k in KEYS}
+            if name in self.labels:
+                self.glow[name]=arcade.load_texture(folder/(name+'_outline.png'))
         for k in KEYS:self.lights[k]=arcade.load_texture(folder/(k+'_add.png'))
         for k in KEYS[:2]:self.curtains[k]=arcade.load_texture(folder/(k+'_curtain.png'))
         self.tex_chandelier=arcade.load_texture(folder/'chandelier.png')
         self.chand_lights={k:arcade.load_texture(folder/('chandelier_'+k+'_add.png')) for k in KEYS}
         # Feet footprints, not the whole visual rectangle.
         view.furniture_colliders=[tuple(c) for m in self.items.values() for c in m['colliders']]
-        self.labels={'sofa':'Sit Down on Sofa','floor_lamp':'Toggle Floor Lamp','remote':'Use Dining Lamp Remote',
-          'window_left':'Open / Close West Curtains','window_right':'Open / Close East Curtains',
-          'fireplace':'Examine Hearth & Trophy','bookshelf':'Examine Books'}
     def feet(self):return self.view.player.x,self.view.player.y-FEET_OFFSET+8
     def active(self):
         v=self.view

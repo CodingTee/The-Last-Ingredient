@@ -5,7 +5,9 @@ from pathlib import Path
 import arcade
 from core.base_view import BaseGameView
 
-ASSETS = Path(__file__).resolve().parents[1] / "assets"
+from core.constants import ASSETS_DIR
+
+ASSETS = ASSETS_DIR
 ART_DIR = ASSETS / "s19"
 SHOTS = (
     ("dining_room", "Get the physician! Help her first!", "The cook",
@@ -42,6 +44,11 @@ class Scene19View(BaseGameView):
         self.speaker = arcade.Text("", 0, 0, (239, 195, 131), anchor_x="center")
         self.subtitle = arcade.Text("", 0, 0, (255, 245, 230), anchor_x="center")
         self.hint = arcade.Text("", 0, 0, (215, 203, 199), anchor_x="center")
+
+    def on_show_view(self):
+        super().on_show_view()
+        from core.audio import AudioManager
+        AudioManager().stop_bgm()
 
     def on_hide_view(self):
         for player in self.players:

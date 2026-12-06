@@ -19,10 +19,12 @@ if str(ROOT_DIR) not in sys.path:
 import arcade
 from arcade.types.rect import LRBT
 
-from core.constants import SCREEN_WIDTH, SCREEN_HEIGHT, CHARACTERS_DIR
+from core.constants import SCREEN_WIDTH, SCREEN_HEIGHT, CHARACTERS_DIR, GAME_ROOT
+ROOT_DIR = GAME_ROOT
 from core.player import Player, FEET_OFFSET
 from core.particles import FootstepDust
 from core.base_view import BaseGameView
+from core.audio import AudioManager
 
 # ---- World dimensions (matches the pre-baked ground texture) ---------------
 WORLD_WIDTH = 2600.0
@@ -42,7 +44,7 @@ LOG_META_PATH = ROOT_DIR / "assets" / "prehistoric" / "log_meta.json"
 # artist's campfire.gif by tools/make_campfire_frames.py. Replaces the procedural
 # stones/logs/flame that _draw_camp used to build out of circles.
 CAMPFIRE_DIR = ROOT_DIR / "assets" / "prehistoric" / "campfire_frames"
-CAMPFIRE_WORLD_WIDTH = 200.0    # 240x322 art; widest row lands on HEARTH_RADIUS
+CAMPFIRE_WORLD_WIDTH = 200.0    # 240x322 art; widest row lands on the stone ring
 CAMPFIRE_BASE_LIFT = 26.0       # ground row of the art sits this far above CAMP_Y
 CAMPFIRE_FPS = 10.0             # the GIF's own frame rate
 
@@ -57,6 +59,19 @@ POND_WATER_RX, POND_WATER_RY = 267.0, 188.5
 
 CAMP_X = WORLD_WIDTH * 0.5
 CAMP_Y = WORLD_HEIGHT * 0.5 - 80.0      # hearth art / collision / particles
+# Hearth collision mirrors scene_11_view: a flat ellipse hugging the painted
+# stone ring instead of a fat circle that swallowed walkable grass south of
+# the fire. Scaled from scene_11 (rx 95, ry 65, centre ground+48) by the
+# fire-width ratio 200/135; the scale already bakes in the body margin.
+HEARTH_COLLISION_X = CAMP_X
+# 2026-12-04: centre +71->+61, RY 96->108. Probe (/tmp/probe_s09e.py): the painted
+# stone ring spans world y[747,867] (centre ~790); at the old values 39% of the
+# ring pixels could be stood on (player body covered the ring). New values cut
+# standable ring to 0.7% while the south edge only moves 10px, so walkable grass
+# south of the fire is preserved. RX unchanged.
+HEARTH_COLLISION_Y = CAMP_Y + CAMPFIRE_BASE_LIFT + 61.0
+HEARTH_COLLISION_RX = 141.0
+HEARTH_COLLISION_RY = 108.0
 # The hearth's ORIGINAL centre, frozen for PLACEMENT. CAMP_Y feeds three early
 # layout computations (clear zone, stone ring, occupied seed), so letting it
 # move would branch the seeded RNG stream and reshuffle every tree, rock and
@@ -286,6 +301,7 @@ class PrehistoricExploreView(BaseGameView):
 
     def __init__(self):
         super().__init__()
+        self.audio = AudioManager()
         self.t = 0.0
 
         # Player (the possessed hunter). Spawn in open grass, well clear of
@@ -337,6 +353,10 @@ class PrehistoricExploreView(BaseGameView):
 
         # Lazy text objects.
         self._text = {}
+
+    def on_show_view(self):
+        super().on_show_view()
+        self.audio.play_bgm("prehistoric", volume=0.18)
 
     # ===================================================================
     # SETUP
@@ -745,12 +765,6 @@ class PrehistoricExploreView(BaseGameView):
                 sp.center_x = d["x"]
                 sp.center_y = d["y"] + d["h"] / 2
                 d["sp"] = sp
-        for lg in self.logs:
-            tex = self._decor_tex["log"][lg["style"]]
-            sp = arcade.Sprite(tex, scale=lg["h"] / tex.height)
-            sp.center_x = lg["x"]
-            sp.center_y = lg["y"] + lg["h"] / 2
-            lg["sp"] = sp
         self._decor_ready = True
 
     def _ensure_ground(self):
@@ -816,7 +830,6 @@ class PrehistoricExploreView(BaseGameView):
 
     # Solid decor collections (each prop carries a precomputed "cr" radius).
     SOLID_KINDS = ("trees", "rocks", "stones")
-    HEARTH_RADIUS = 92.0
 
     def _pond_push(self, px, py):
         """Keep the player's feet outside the water ellipse."""
@@ -842,6 +855,18 @@ class PrehistoricExploreView(BaseGameView):
             return ox + r, py
         return ox + dx / d * r, oy + dy / d * r
 
+    def _push_ellipse(self, px, py, cx, cy, rx, ry):
+        """Push point (px,py) out of the ellipse at (cx,cy). Same as scene_11."""
+        dx = px - cx
+        dy = py - cy
+        norm = (dx / rx) ** 2 + (dy / ry) ** 2
+        if norm >= 1.0:
+            return px, py
+        if norm < 0.0001:
+            return cx, cy - ry
+        scale = 1.0 / math.sqrt(norm)
+        return cx + dx * scale, cy + dy * scale
+
     def _resolve_collisions(self):
         """Keep the player's FEET out of the ROOT circles of solid props."""
         fx = self.player.x
@@ -853,8 +878,9 @@ class PrehistoricExploreView(BaseGameView):
         for lg in self.logs:
             for cx, cy, cr in lg["cols"]:
                 fx, fy = self._solid_push(fx, fy, cx, cy, cr)
-        # Camp hearth (fire pit + stone ring).
-        fx, fy = self._solid_push(fx, fy, CAMP_X, CAMP_Y, self.HEARTH_RADIUS)
+        # Camp hearth: flat ellipse over the stone ring (scene_11 style).
+        fx, fy = self._push_ellipse(fx, fy, HEARTH_COLLISION_X, HEARTH_COLLISION_Y,
+                                    HEARTH_COLLISION_RX, HEARTH_COLLISION_RY)
         # Pond water is the outermost solid constraint.
         fx, fy = self._pond_push(fx, fy)
         # Convert feet back to the sprite-center anchor, re-clamped to world.
@@ -882,7 +908,7 @@ class PrehistoricExploreView(BaseGameView):
         is_sprint = (arcade.key.LSHIFT in self.held_keys or arcade.key.RSHIFT in self.held_keys)
 
         bounds = (160, WORLD_WIDTH - 160, 200, WORLD_HEIGHT - 200)
-        self.player.update(dt, move_x, move_y, dust_particles=self.dust, bounds=bounds)
+        self.player.update(dt, move_x, move_y, dust_particles=self.dust, bounds=bounds, sprint=is_sprint)
         self._resolve_collisions()
 
         for d in self.dust[:]:

@@ -76,8 +76,6 @@ class HappyEndingView(BaseGameView):
 
         # Background textures
         self.tex_future = self._safe_load_tex(ASSETS_DIR / "future_lab" / "room_background.png")
-        self.tex_future_counter = self._safe_load_tex(ASSETS_DIR / "future_lab" / "cooking" / "counter.png")
-        self.tex_future_pan = self._safe_load_tex(ASSETS_DIR / "future_lab" / "cooking" / "pan.png")
         self.tex_prehistoric = self._safe_load_tex(ASSETS_DIR / "prehistoric" / "prehistoric_ground.png")
         self.tex_dino_normal = self._safe_load_tex(ASSETS_DIR / "Scene 9" / "Juvenile Dino.png")
         self.tex_royal_room = self._safe_load_tex(ASSETS_DIR / "royal" / "royal_kitchen_room.png")
@@ -147,6 +145,7 @@ class HappyEndingView(BaseGameView):
 
     def on_show_view(self):
         super().on_show_view()
+        self.audio.play_bgm("easy_lemon", volume=0.18)
         self.fade_alpha = 255.0
 
     def trigger_white_flash(self):
@@ -407,13 +406,6 @@ class HappyEndingView(BaseGameView):
 
     def _draw_cooking_station_shared(self):
         self._draw_bg_cover(self.tex_future, (15, 20, 28))
-        cx, cy = SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2
-
-        # Counter & Pan in foreground
-        if self.tex_future_counter:
-            arcade.draw_texture_rect(self.tex_future_counter, arcade.XYWH(cx, 160, SCREEN_WIDTH, 320))
-        if self.tex_future_pan:
-            arcade.draw_texture_rect(self.tex_future_pan, arcade.XYWH(cx, 220, 280, 180))
 
         # Rising steam from hot broth
         for s in self.steam_particles:

@@ -1,6 +1,8 @@
 """Global constants, robust path resolvers, and color tokens for The Last Ingredient.
 All paths are dynamically resolved relative to this project root, ensuring 100% portability.
 """
+import os
+import sys
 from pathlib import Path
 
 SCREEN_WIDTH = 1280
@@ -11,12 +13,30 @@ START_FULLSCREEN = True
 
 
 
-# ---- Dynamic Path Resolution (Zero Hardcoded Paths)
-GAME_ROOT = Path(__file__).resolve().parent.parent
+# ---- Dynamic Path Resolution (Zero Hardcoded Paths; Compatible with Source & PyInstaller Bundles)
+IS_FROZEN = bool(getattr(sys, "frozen", False))
+
+if IS_FROZEN:
+    GAME_ROOT = Path(getattr(sys, "_MEIPASS", Path(sys.executable).resolve().parent))
+    if sys.platform == "darwin":
+        USER_DATA_DIR = Path.home() / "Library" / "Application Support" / "TheLastIngredient"
+    elif sys.platform == "win32":
+        _exe_dir = Path(sys.executable).resolve().parent
+        USER_DATA_DIR = _exe_dir if os.access(_exe_dir, os.W_OK) else Path(os.environ.get("APPDATA", Path.home())) / "TheLastIngredient"
+    else:
+        USER_DATA_DIR = Path.home() / ".local" / "share" / "TheLastIngredient"
+    try:
+        USER_DATA_DIR.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        pass
+else:
+    GAME_ROOT = Path(__file__).resolve().parent.parent
+    USER_DATA_DIR = GAME_ROOT
+
 ASSETS_DIR = GAME_ROOT / "assets"
 CHARACTERS_DIR = ASSETS_DIR / "characters"
 SOUNDS_DIR = ASSETS_DIR / "sounds"
-RENDERS_DIR = GAME_ROOT / "renders"
+RENDERS_DIR = USER_DATA_DIR / "renders"
 
 # Per-Scene Asset Subdirectories (Standardized to "Scene X")
 SCENE_1_DIR = ASSETS_DIR / "Scene 1"
@@ -28,16 +48,17 @@ SCENE_6_DIR = ASSETS_DIR / "Scene 6"
 SCENE_7_DIR = ASSETS_DIR / "Scene 7"
 SCENE_9_DIR = ASSETS_DIR / "Scene 9"
 
-# Ensure essential output folders exist
-RENDERS_DIR.mkdir(parents=True, exist_ok=True)
-SCENE_1_DIR.mkdir(parents=True, exist_ok=True)
-SCENE_2_DIR.mkdir(parents=True, exist_ok=True)
-SCENE_3_DIR.mkdir(parents=True, exist_ok=True)
-SCENE_4_DIR.mkdir(parents=True, exist_ok=True)
-SCENE_5_DIR.mkdir(parents=True, exist_ok=True)
-SCENE_6_DIR.mkdir(parents=True, exist_ok=True)
-SCENE_7_DIR.mkdir(parents=True, exist_ok=True)
-SCENE_9_DIR.mkdir(parents=True, exist_ok=True)
+# Ensure essential output folders exist when running from source
+if not IS_FROZEN:
+    RENDERS_DIR.mkdir(parents=True, exist_ok=True)
+    SCENE_1_DIR.mkdir(parents=True, exist_ok=True)
+    SCENE_2_DIR.mkdir(parents=True, exist_ok=True)
+    SCENE_3_DIR.mkdir(parents=True, exist_ok=True)
+    SCENE_4_DIR.mkdir(parents=True, exist_ok=True)
+    SCENE_5_DIR.mkdir(parents=True, exist_ok=True)
+    SCENE_6_DIR.mkdir(parents=True, exist_ok=True)
+    SCENE_7_DIR.mkdir(parents=True, exist_ok=True)
+    SCENE_9_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def get_asset_path(*parts) -> str:

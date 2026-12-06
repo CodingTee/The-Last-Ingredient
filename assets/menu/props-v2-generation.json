@@ -1,0 +1,15 @@
+{
+  "tool": "Built-in ImageGen",
+  "steam": {
+    "source": "steam-sprite-v1/source-sheet.png",
+    "generated_keyframes": 16,
+    "playback_frames": 48,
+    "fps": 12,
+    "loop_seconds": 4,
+    "prompt": "Natural hot noodle soup steam, 4x4 animation sheet, true translucent alpha, sixteen sequential phases, thin warm ivory wisps, fixed bottom emitter, seamless cycle, fine painterly pixel art, no bubble particles, bowl or background."
+  },
+  "cards": {
+    "source": "cards-table-v2/source-sheet.png",
+    "prompt": "Preserve cyan juvenile spiny dinosaur, amber crown and teal gear tarot identities. Three equal physical cards lying flat on the screenshot tabletop at about 35 degrees camera elevation, strongly foreshortened trapezoid perspective, thin paper edges, original gold borders and pixel-art style, genuine transparent background."
+  }
+}

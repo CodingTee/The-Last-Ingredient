@@ -6,10 +6,10 @@ from PIL import Image, ImageFilter
 
 from core.audio import AudioManager
 from core.base_view import BaseGameView
-from core.constants import SCREEN_HEIGHT, SCREEN_WIDTH
+from core.constants import SCREEN_HEIGHT, SCREEN_WIDTH, ASSETS_DIR
 from core.dialogue import DialogueBox
 
-ASSETS = Path(__file__).resolve().parent.parent / "assets"
+ASSETS = ASSETS_DIR
 CARD_DIR = ASSETS / "prehistoric" / "cooking_v2"
 CX, CY = SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2
 CARD_Y = 305
@@ -80,6 +80,7 @@ class Scene13View(BaseGameView):
 
     def on_show_view(self):
         super().on_show_view()
+        self.audio.stop_bgm()
         self.audio.play(self.wake_sound, volume_scale=0.55)
 
     def on_update(self, delta_time):

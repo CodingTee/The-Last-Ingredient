@@ -4,8 +4,10 @@ import math
 import random
 import arcade
 
+from core.constants import ASSETS_DIR
+
 W,H=1440,900
-ASSETS=Path(__file__).resolve().parents[1]/'assets'/'Scene B05'
+ASSETS=ASSETS_DIR/'Scene B05'
 
 
 class B05Cinematic:

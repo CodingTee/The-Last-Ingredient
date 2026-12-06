@@ -91,10 +91,9 @@ class HomeKitchenView(BaseGameView):
         char_sit_path = str(ASSETS_DIR / "characters" / "modern" / "char_sit.png")
         self.tex_char_sit = arcade.load_texture(char_sit_path)
 
-        # Environment Textures (Background Dark & Background Light)
+        # Environment Textures
         scene6_dir = ASSETS_DIR / "Scene 6"
         self.tex_bg_dark = arcade.load_texture(str(scene6_dir / "Background Dark.png"))
-        self.tex_bg_light = arcade.load_texture(str(scene6_dir / "Background Light.png"))
 
         # Dynamic Wall Clock States (11:00, 00:00 / 12:00, 03:00, 06:00)
         self.clock_time = "11:00"
@@ -257,6 +256,7 @@ class HomeKitchenView(BaseGameView):
 
     def on_show_view(self):
         super().on_show_view()
+        self.audio.play_bgm("modern_kitchen", volume=0.18)
         if self.world_cam is None and self.window:
             self.world_cam = arcade.camera.Camera2D(window=self.window)
             self.ui_cam = arcade.camera.Camera2D(window=self.window)

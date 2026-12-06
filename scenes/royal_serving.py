@@ -59,8 +59,10 @@ class RoyalServing:
                 k=v.walk_keys
                 dx = int(bool(k & {arcade.key.D, arcade.key.RIGHT})) - int(bool(k & {arcade.key.A, arcade.key.LEFT}))
                 dy = int(bool(k & {arcade.key.W, arcade.key.UP})) - int(bool(k & {arcade.key.S, arcade.key.DOWN}))
+                is_sprint = bool(k & {arcade.key.LSHIFT, arcade.key.RSHIFT})
+                speed = 360.0 if is_sprint else 225.0
                 x, y = v.walker.x, v.walker.y
-                v.walker.move(dx, dy, dt)
+                v.walker.move(dx, dy, dt, speed=speed)
                 moved_x, moved_y = v.walker.x - x, v.walker.y - y
                 if moved_x or moved_y:
                     if abs(moved_x) >= abs(moved_y):
@@ -69,7 +71,8 @@ class RoyalServing:
                         self.carry_facing = 'up' if moved_y > 0 else 'down'
                     previous_step = self.carry_step
                     self.carry_step += dt
-                    v.play_walk_step(previous_step, self.carry_step, .13)
+                    step_interval = 0.09 if is_sprint else 0.13
+                    v.play_walk_step(previous_step, self.carry_step, step_interval)
                 else:
                     self.carry_step = 0
                     v.audio.stop_footstep()

@@ -85,6 +85,7 @@ class SceneB05View(BaseGameView):
 
     def on_show_view(self):
         super().on_show_view()
+        self.audio.play_bgm("royal", volume=0.16)
         self.royal.window = self.window
         if not self.royal._loaded:
             self.royal._load_royal_assets()
@@ -129,15 +130,18 @@ class SceneB05View(BaseGameView):
         elif self.phase=='explore':
             dx=int(bool(self.keys&{arcade.key.D,arcade.key.RIGHT}))-int(bool(self.keys&{arcade.key.A,arcade.key.LEFT}))
             dy=int(bool(self.keys&{arcade.key.W,arcade.key.UP}))-int(bool(self.keys&{arcade.key.S,arcade.key.DOWN}))
+            is_sprint = bool(self.keys & {arcade.key.LSHIFT, arcade.key.RSHIFT})
+            speed = 360.0 if is_sprint else 225.0
             before=(self.walker.x,self.walker.y)
-            self.walker.move(dx,dy,dt)
+            self.walker.move(dx,dy,dt,speed=speed)
             self.walking=math.dist(before,(self.walker.x,self.walker.y))>.01
             if self.walking:
                 self.facing=('right' if dx>0 else 'left') if abs(dx)>=abs(dy) else ('up' if dy>0 else 'down')
                 self.step_clock = getattr(self, "step_clock", 0.0) + dt
-                if self.step_clock >= 0.24:
+                step_interval = 0.16 if is_sprint else 0.24
+                if self.step_clock >= step_interval:
                     self.step_clock = 0.0
-                    self.audio.play("Normal Walk", min_interval=0.18, volume_scale=0.5)
+                    self.audio.play("Normal Walk", min_interval=0.12 if is_sprint else 0.18, volume_scale=0.5)
             if self.walker.near('range') and self.walker.y >= 265:
                 self._begin_film()
 

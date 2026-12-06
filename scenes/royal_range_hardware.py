@@ -10,10 +10,10 @@ class RoyalRangeHardware:
         self.v=v
         folder=assets/'range_hardware_v2'
         self.open_patch=arcade.load_texture(folder/'firebox_open_upper_left_vents.png')
-        reference=arcade.load_texture(folder/'range_open_original.png')
-        scale=max(1440/reference.width,900/reference.height)
+        ref_w, ref_h = 1585, 992
+        scale=max(1440/ref_w, 900/ref_h)
         width=self.open_patch.width*scale;height=self.open_patch.height*scale
-        self.patch_rect=arcade.XYWH((1440-reference.width*scale)/2+width/2,(900-reference.height*scale)/2+height/2,width,height)
+        self.patch_rect=arcade.XYWH((1440-ref_w*scale)/2+width/2,(900-ref_h*scale)/2+height/2,width,height)
         self.base=arcade.load_texture(folder/'air_fixed_plate.png')
         self.cover=arcade.load_texture(folder/'air_rotating_cover.png')
         self.reset()

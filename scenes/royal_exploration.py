@@ -69,12 +69,13 @@ class KitchenWalker:
 
         return True
 
-    def move(self, dx: float, dy: float, dt: float):
+    def move(self, dx: float, dy: float, dt: float, speed: float = None):
         length = math.hypot(dx, dy)
         if not length:
             return
-        step_x = dx / length * self.speed * dt
-        step_y = dy / length * self.speed * dt
+        cur_speed = speed if speed is not None else self.speed
+        step_x = dx / length * cur_speed * dt
+        step_y = dy / length * cur_speed * dt
         # Slide along solid obstacles rather than sticking
         if self.legal(self.x + step_x, self.y):
             self.x += step_x

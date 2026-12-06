@@ -1,0 +1,97 @@
+name: Build & Release (Windows + macOS)
+
+on:
+  # 1. Manual button in GitHub Actions tab -> Test build ONLY (downloads via Artifacts; does NOT create a tag or public Release)
+  workflow_dispatch:
+
+  # 2. Push a version tag (e.g. git tag v1.0.0 && git push origin v1.0.0) or create a v* Release in GitHub UI
+  #    -> Builds both platforms AND automatically attaches both zips to the GitHub Release!
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.os_label }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            os_label: Windows
+            archive_name: TheLastIngredient-Windows.zip
+          - runner: macos-latest
+            os_label: macOS
+            archive_name: TheLastIngredient-macOS.zip
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies & PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Build with PyInstaller (--onedir)
+        run: pyinstaller --noconfirm --clean TheLastIngredient.spec
+
+      - name: Package Windows folder (.zip)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          tar.exe -a -c -f ${{ matrix.archive_name }} -C dist TheLastIngredient
+
+      - name: Package macOS .app bundle (.zip)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent dist/TheLastIngredient.app ${{ matrix.archive_name }}
+
+      - name: Upload build artifact (downloadable for testing)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.os_label }}-build
+          path: ${{ matrix.archive_name }}
+          retention-days: 14
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download Windows & macOS build zips
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Create / Update GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*.zip
+          generate_release_notes: true
+          body: |
+            ## How to Play
+
+            ### Windows (`TheLastIngredient-Windows.zip`)
+            1. Download and unzip `TheLastIngredient-Windows.zip`.
+            2. Open the `TheLastIngredient` folder and double-click **`TheLastIngredient.exe`**.
+            3. *(If Windows Defender shows SmartScreen for an unsigned app, click **More info → Run anyway**.)*
+
+            ### macOS (`TheLastIngredient-macOS.zip`)
+            1. Download and unzip `TheLastIngredient-macOS.zip`.
+            2. Right-click **`TheLastIngredient.app`** → **Open** (first launch only).
+            3. *(If macOS Gatekeeper reports the unsigned app is damaged or blocked, run `xattr -cr TheLastIngredient.app` in Terminal once, then double-click to launch.)*

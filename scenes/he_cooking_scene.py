@@ -13,7 +13,7 @@ from scenes.future_integrated_view import FOOTPRINTS,WORLD_W,WORLD_H,FutureLabVi
 from scenes.he_meal_state import HEMeal
 from scenes.kitchen_shared import draw_console_chrome,advance_console
 
-LOCAL_ART=Path(__file__).resolve().parents[1]/'assets'
+LOCAL_ART=ASSETS_DIR
 ART=LOCAL_ART/'he_cooking' if (LOCAL_ART/'he_cooking').exists() else LOCAL_ART
 POT=(538,461,400,310)
 PAN=(1136,410,460,220)
@@ -156,7 +156,9 @@ class HECookingScene(BaseGameView):
         self.steam=[arcade.Sprite(arcade.load_texture(ART/'steam.png')) for _ in range(6)]
 
     def on_show_view(self):
-        super().on_show_view();self.fit()
+        super().on_show_view()
+        self.audio.play_bgm("future", volume=0.16)
+        self.fit()
     def fit(self):
         w,h=self.window.width,self.window.height
         self.scale=min(w/1600,h/900);self.ox=(w-1600*self.scale)/2;self.oy=(h-900*self.scale)/2
@@ -283,7 +285,8 @@ class HECookingScene(BaseGameView):
                 return
             mx=int(bool(self.keys&{arcade.key.D,arcade.key.RIGHT}))-int(bool(self.keys&{arcade.key.A,arcade.key.LEFT}))
             my=int(bool(self.keys&{arcade.key.W,arcade.key.UP}))-int(bool(self.keys&{arcade.key.S,arcade.key.DOWN}))
-            self.player.update(dt,mx,my,bounds=(125,1860,72+FEET_OFFSET,441+FEET_OFFSET),obstacles=self.obstacles)
+            is_sprint = bool(self.keys & {arcade.key.LSHIFT, arcade.key.RSHIFT})
+            self.player.update(dt,mx,my,bounds=(125,1860,72+FEET_OFFSET,441+FEET_OFFSET),obstacles=self.obstacles,sprint=is_sprint)
             feet=self.player.y-FEET_OFFSET;edge=max(125,125+(feet-290)*1.2)
             clamped_x = max(edge,min(WORLD_W-edge,self.player.x))
             if clamped_x != self.player.x:
@@ -331,8 +334,8 @@ class HECookingScene(BaseGameView):
             s.position=(l['x']+l['width']/2,WORLD_H-l['y']-l['height']/2-dy)
             s.width=l['width'];s.height=l['height'];arcade.draw_sprite(s)
             if l['id']=='central_research_table' and self.meal.bowl_placed:
-                self.sprite('bowl_complete',(1030,220-dy,74,52),world=True)
-                self.draw_steam(1030,242-dy,True)
+                self.sprite('bowl_complete',(1030,250-dy,74,52),world=True)
+                self.draw_steam(1030,272-dy,True)
             if l['id']=='cooking_station':
                 x,y,w,h=LAB_SWITCH
                 self.sprite('lab_switch',(x,y-dy,w,h),world=True)

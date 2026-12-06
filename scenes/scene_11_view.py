@@ -37,9 +37,11 @@ if str(ROOT_DIR) not in sys.path:
 import arcade
 from arcade.types.rect import LRBT
 
-from core.constants import SCREEN_WIDTH, SCREEN_HEIGHT, CHARACTERS_DIR, COLOR_GOLD
+from core.constants import SCREEN_WIDTH, SCREEN_HEIGHT, CHARACTERS_DIR, COLOR_GOLD, GAME_ROOT
+ROOT_DIR = GAME_ROOT
 from core.player import Player, FEET_OFFSET
 from core.base_view import BaseGameView
+from core.audio import AudioManager
 from core.prehistoric_meal import RoastMeal
 from scenes.prehistoric_explore_view import (
     EmberParticle, SmokeParticle, PollenMote,
@@ -239,6 +241,7 @@ class Scene11View(BaseGameView):
 
     def __init__(self):
         super().__init__()
+        self.audio = AudioManager()
         self.t = 0.0
 
         # BBQ roasting closeup hand-off & Dino clue inspection.
@@ -289,6 +292,7 @@ class Scene11View(BaseGameView):
     # ===================================================================
     def on_show_view(self):
         super().on_show_view()
+        self.audio.play_bgm("forest", volume=0.18)
         # Persist the "already roasted" flag set by the closeup across the
         # view switch so the rack stops prompting after the first cook.
         self.bbq_done = getattr(self.window, "bbq_done", False)
@@ -488,8 +492,9 @@ class Scene11View(BaseGameView):
         if arcade.key.D in self.held_keys or arcade.key.RIGHT in self.held_keys:
             move_x += 1.0
 
+        is_sprint = (arcade.key.LSHIFT in self.held_keys or arcade.key.RSHIFT in self.held_keys)
         bounds = (300, WORLD_WIDTH - 300, 110, WORLD_HEIGHT - 130)
-        self.player.update(dt, move_x, move_y, dust_particles=self.dust, bounds=bounds)
+        self.player.update(dt, move_x, move_y, dust_particles=self.dust, bounds=bounds, sprint=is_sprint)
         self._resolve_collisions()
 
         # The hearth spit is the cooking station; approach outside the fire collision.

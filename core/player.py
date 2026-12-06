@@ -27,11 +27,15 @@ class Player:
         self.character_scale = scale if scale is not None else CHARACTER_SCALE
         self.facing = "down"   # "down", "up", "left", "right"
         self.is_moving = False
+        self.walk_speed = 220.0
+        self.sprint_speed = 360.0
         self.speed = 220.0     # Pixels per second
 
         # 4-stage walk cycle: [idle (parallel), walk1 (left), idle (parallel), walk2 (right)]
         self.anim_timer = 0.0
         self.anim_frame_idx = 0
+        self.normal_step_interval = 0.13
+        self.sprint_step_interval = 0.09
         self.step_interval = 0.13
 
         # Gentle idle breathing bob
@@ -88,11 +92,18 @@ class Player:
     def stop_footstep(self):
         self.audio.stop_footstep()
 
-    def update(self, dt, move_x, move_y, dust_particles=None, bounds=(50, 1230, 80, 520), obstacles=None):
+    def update(self, dt, move_x, move_y, dust_particles=None, bounds=(50, 1230, 80, 520), obstacles=None, sprint=False):
+        if sprint:
+            effective_speed = self.sprint_speed if self.speed == self.walk_speed else self.speed * (self.sprint_speed / self.walk_speed)
+            effective_step_interval = self.sprint_step_interval
+        else:
+            effective_speed = self.speed
+            effective_step_interval = self.step_interval
+
         if move_x != 0 or move_y != 0:
             length = math.hypot(move_x, move_y)
-            norm_x = (move_x / length) * self.speed
-            norm_y = (move_y / length) * self.speed
+            norm_x = (move_x / length) * effective_speed
+            norm_y = (move_y / length) * effective_speed
             self.is_moving = True
 
             # Determine dominant facing direction
@@ -134,7 +145,7 @@ class Player:
 
             # Cycle: [idle (parallel), walk1 (left), idle (parallel), walk2 (right)]
             self.anim_timer += dt
-            if self.anim_timer >= self.step_interval:
+            if self.anim_timer >= effective_step_interval:
                 self.anim_timer = 0.0
                 self.anim_frame_idx = (self.anim_frame_idx + 1) % 4
 

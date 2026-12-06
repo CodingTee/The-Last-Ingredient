@@ -2,9 +2,9 @@
 from __future__ import annotations
 import json
 from pathlib import Path
-from core.constants import GAME_ROOT
+from core.constants import USER_DATA_DIR
 
-PROGRESS_FILE = GAME_ROOT / "user_progress.json"
+PROGRESS_FILE = USER_DATA_DIR / "user_progress.json"
 
 
 def _load_data() -> dict:

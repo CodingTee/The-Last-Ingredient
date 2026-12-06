@@ -28,7 +28,7 @@ import arcade
 from arcade.types.rect import LRBT
 
 from core.base_view import BaseGameView
-from core.constants import SCREEN_WIDTH, SCREEN_HEIGHT, COLOR_GOLD, ASSETS_DIR
+from core.constants import SCREEN_WIDTH, SCREEN_HEIGHT, COLOR_GOLD, ASSETS_DIR, GAME_ROOT
 from core.audio import AudioManager
 from core.player import Player
 from core.dialogue import DialogueBox
@@ -43,9 +43,9 @@ from scenes.royal_seasoning import RoyalSeasoning
 from scenes.royal_serving import RoyalServing
 from scenes.royal_immersion import RoyalImmersion
 
-ROOT = Path(__file__).resolve().parent.parent
-PRINCESS_ASSETS = Path(__file__).resolve().parent.parent / "assets" / "princess_v2"
-ROYAL_ASSETS = ROOT / "assets" / "royal"
+ROOT = GAME_ROOT
+PRINCESS_ASSETS = ASSETS_DIR / "princess_v2"
+ROYAL_ASSETS = ASSETS_DIR / "royal"
 
 W, H = 1440, 900
 SY, SH = 170, 611
@@ -159,11 +159,7 @@ class RoyalKitchenView(BaseGameView):
 
         # Assets
         self.stove_alignment = None
-        self.scene_backgrounds = {}
-        self.dining = None
-        self.menu_backgrounds = {}
         self.map_backgrounds = {}
-        self.table_front = None
         self.table_foreground = None
         self.sprites = {}
         self.sounds = {}
@@ -182,6 +178,7 @@ class RoyalKitchenView(BaseGameView):
 
     def on_show_view(self):
         super().on_show_view()
+        self.audio.play_bgm("royal", volume=0.16)
         if not self._loaded and self.window:
             self._load_royal_assets()
             self._loaded = True
@@ -192,7 +189,7 @@ class RoyalKitchenView(BaseGameView):
             self.start()
 
     def _load_royal_assets(self):
-        self.boil_sprites={name:arcade.load_texture(ROYAL_ASSETS/'boil_sprites_v1'/(name+'.png')) for name in ('coal_bucket','coal_shovel','air_lever','barley','firebox_open')}
+        self.boil_sprites={name:arcade.load_texture(ROYAL_ASSETS/'boil_sprites_v1'/(name+'.png')) for name in ('coal_bucket','coal_shovel')}
         self.boil_sprites['barley'] = arcade.load_texture(ROYAL_ASSETS / 'barley_v2/pearl_barley.png')
         self.food_pieces={name:[arcade.load_texture(path) for path in sorted((ROYAL_ASSETS/'boil_sprites_v1').glob(name+'_piece_*.png'))] for name in ('onion','carrot')}
         self.simmer_sprites={name:arcade.load_texture(ROYAL_ASSETS/'simmer_sprites_v1'/(name+'.png')) for name in ('ladle',)}
@@ -200,14 +197,6 @@ class RoyalKitchenView(BaseGameView):
         self.fill_background = arcade.load_texture(ROYAL_ASSETS / "range_fill_closeup_v1.png")
         ctx = self.window.ctx
         self.stove_alignment = None  # v21 lids are painted correctly; no v11 pixel warp.
-        self.scene_backgrounds = {
-            state: {ratio: arcade.load_texture(ROYAL_ASSETS / f"kitchen_v21_{ratio}.png")
-                    for ratio in ("16x10", "16x9")}
-            for state in ("raw", "prepared", "boil", "simmer", "transfer")
-        }
-        self.kitchen = self.scene_backgrounds["raw"]["16x9"]
-        self.dining = arcade.load_texture(ROYAL_ASSETS / "dining_1910.png")
-        self.menu_backgrounds = self.scene_backgrounds["raw"]
         room = {ratio: arcade.load_texture(ROYAL_ASSETS / f"kitchen_layered_{ratio}.png")
                 for ratio in ("16x10", "16x9")}
         self.map_backgrounds = {state: room for state in ("raw", "prepared")}
@@ -215,9 +204,6 @@ class RoyalKitchenView(BaseGameView):
             ratio: arcade.load_texture(ROYAL_ASSETS / f"kitchen_open_door_matched_{ratio}.png")
             for ratio in ("16x10", "16x9")
         }
-
-        tw, th = self.dining.width, self.dining.height
-        self.table_front = self.dining.crop(round(tw * 0.278), round(th * 0.555), round(tw * 0.484), round(th * 0.145))
 
         self.table_foreground = self.load_shaded_prep_table("prep_table_layer.png")
         self.prep_floor_props = []
@@ -260,7 +246,6 @@ class RoyalKitchenView(BaseGameView):
             'onion_00_whole.png', 'onion_01_top_removed.png', 'onion_02_both_trimmed.png',
             'onion_03_1-4.png', 'onion_04_1-1-3.png', 'onion_05_1-1-1-2.png',
             'onion_06_1-1-1-1-1.png')]
-        self.onion_cut_targets = json.loads((ROYAL_ASSETS / 'onion_overhead_v3/cut_targets.json').read_text())
         self.onion_frames.extend(arcade.load_texture(ROYAL_ASSETS / 'onion_crosscut_v1' / ('onion_' + str(index).zfill(2) + '.png')) for index in range(7, 11))
         from scenes.royal_onion import OnionSlices
         self.onion_slices = OnionSlices(self.onion_frames[0])
@@ -384,15 +369,18 @@ class RoyalKitchenView(BaseGameView):
 
     def make_sounds(self):
         sound_dir = ROYAL_ASSETS / "audio"
-        sound_dir.mkdir(exist_ok=True)
-        for name, hz, duration in [("click", 520, 0.07), ("chop", 120, 0.06), ("chime", 740, 0.25), ("impact", 170, 0.18)]:
+        for name, hz, duration in [("click", 520, 0.07), ("chime", 740, 0.25), ("impact", 170, 0.18)]:
             path = sound_dir / f"{name}.wav"
             if not path.exists():
-                n = int(22050 * duration)
-                data = [int(2400 * math.sin(2 * math.pi * hz * i / 22050) * (1 - i / n) ** 2) for i in range(n)]
-                with wave.open(str(path), "wb") as f:
-                    f.setparams((1, 2, 22050, 0, "NONE", "not compressed"))
-                    f.writeframes(struct.pack("<" + "h" * n, *data))
+                try:
+                    sound_dir.mkdir(exist_ok=True)
+                    n = int(22050 * duration)
+                    data = [int(2400 * math.sin(2 * math.pi * hz * i / 22050) * (1 - i / n) ** 2) for i in range(n)]
+                    with wave.open(str(path), "wb") as f:
+                        f.setparams((1, 2, 22050, 0, "NONE", "not compressed"))
+                        f.writeframes(struct.pack("<" + "h" * n, *data))
+                except OSError:
+                    continue
             try:
                 self.sounds[name] = arcade.load_sound(path)
             except Exception:
@@ -1008,7 +996,15 @@ class RoyalKitchenView(BaseGameView):
             for i in range(8):arcade.draw_circle_filled(350+i*27,490-((self.clock*65+i*13)%65),3,(170,194,182,150))
 
     def draw_spoon_rest(self):
-        image(self.departure.tex['spoon_rest'], *SPOON_REST_POS, 170, 75)
+        tex = None
+        if hasattr(self, 'departure') and self.departure and hasattr(self.departure, 'tex'):
+            tex = self.departure.tex.get('spoon_rest')
+        if tex:
+            image(tex, *SPOON_REST_POS, 170, 75)
+        else:
+            x, y = SPOON_REST_POS
+            arcade.draw_ellipse_filled(x, y, 170, 75, (215, 205, 190, 180))
+            arcade.draw_ellipse_outline(x, y, 170, 75, (135, 120, 100, 200), 2.0)
 
     def spoon_rect(self):
         if self.hold == 'stir':
@@ -1441,10 +1437,12 @@ class RoyalKitchenView(BaseGameView):
         if self.page == "cooking" and self.kitchen_mode == "explore":
             dx = int(bool(self.walk_keys & {arcade.key.D, arcade.key.RIGHT})) - int(bool(self.walk_keys & {arcade.key.A, arcade.key.LEFT}))
             dy = int(bool(self.walk_keys & {arcade.key.W, arcade.key.UP})) - int(bool(self.walk_keys & {arcade.key.S, arcade.key.DOWN}))
-            self.walker.move(dx, dy, dt)
+            is_sprint = bool(self.walk_keys & {arcade.key.LSHIFT, arcade.key.RSHIFT})
+            speed = 360.0 if is_sprint else 225.0
+            self.walker.move(dx, dy, dt, speed=speed)
             self.player.x = self.walker.x
             self.player.y = self.walker.y + self.player.feet_offset
-            self.player.update(dt, dx, dy, bounds=(0, 2000, 0, 2000))
+            self.player.update(dt, dx, dy, bounds=(0, 2000, 0, 2000), sprint=is_sprint)
             self.player.x = self.walker.x
             self.player.y = self.walker.y + self.player.feet_offset
             self.player.sprite.center_x = self.player.x
@@ -1787,24 +1785,25 @@ class RoyalKitchenView(BaseGameView):
             return
 
         if self.page == 'return_entry':
-            if self.seasoning.mode == 'corridor' and key in (arcade.key.W, arcade.key.UP, arcade.key.S, arcade.key.DOWN):
+            if self.seasoning.mode == 'corridor' and key in (arcade.key.W, arcade.key.UP, arcade.key.S, arcade.key.DOWN, arcade.key.LSHIFT, arcade.key.RSHIFT):
                 self.walk_keys.add(key)
             return
 
         if self.page=='delivery':
             if self.serving.mode=='walk':
-                if key in (arcade.key.W,arcade.key.A,arcade.key.S,arcade.key.D,arcade.key.UP,arcade.key.DOWN,arcade.key.LEFT,arcade.key.RIGHT):self.walk_keys.add(key)
+                if key in (arcade.key.W,arcade.key.A,arcade.key.S,arcade.key.D,arcade.key.UP,arcade.key.DOWN,arcade.key.LEFT,arcade.key.RIGHT,arcade.key.LSHIFT,arcade.key.RSHIFT):self.walk_keys.add(key)
                 if key==arcade.key.E:self.serving.enter_door()
             return
 
         if self.page=='departure':
             if self.departure.mode=='walk':
-                if key in (arcade.key.W,arcade.key.A,arcade.key.S,arcade.key.D,arcade.key.UP,arcade.key.DOWN,arcade.key.LEFT,arcade.key.RIGHT):self.walk_keys.add(key)
+                if key in (arcade.key.W,arcade.key.A,arcade.key.S,arcade.key.D,arcade.key.UP,arcade.key.DOWN,arcade.key.LEFT,arcade.key.RIGHT,arcade.key.LSHIFT,arcade.key.RSHIFT):self.walk_keys.add(key)
                 if key==arcade.key.E:self.departure.enter_door()
             return
 
         if key in (arcade.key.W, arcade.key.A, arcade.key.S, arcade.key.D,
-                   arcade.key.UP, arcade.key.DOWN, arcade.key.LEFT, arcade.key.RIGHT):
+                   arcade.key.UP, arcade.key.DOWN, arcade.key.LEFT, arcade.key.RIGHT,
+                   arcade.key.LSHIFT, arcade.key.RSHIFT):
             if self.page == "cooking" and self.kitchen_mode == "explore":
                 self.walk_keys.add(key)
             return

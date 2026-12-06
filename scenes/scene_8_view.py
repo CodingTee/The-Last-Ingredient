@@ -78,10 +78,9 @@ class Scene8View(BaseGameView):
         char_sit_path = str(ASSETS_DIR / "characters" / "modern" / "char_sit.png")
         self.tex_char_sit = arcade.load_texture(char_sit_path)
 
-        # Environment Textures (Background Dark & Background Light)
+        # Environment Textures
         scene6_dir = ASSETS_DIR / "Scene 6"
         self.tex_bg_dark = arcade.load_texture(str(scene6_dir / "Background Dark.png"))
-        self.tex_bg_light = arcade.load_texture(str(scene6_dir / "Background Light.png"))
 
         # Dynamic Wall Clock States (Set to 12:00 Midnight for Scene 8)
         self.clock_time = "12:00"
@@ -132,7 +131,6 @@ class Scene8View(BaseGameView):
 
         # Character Portraits
         scene1_dir = ASSETS_DIR / "Scene 1"
-        self.portrait_chef = arcade.load_texture(str(scene1_dir / "Modern Chief.png"))
         self.portrait_thinking = arcade.load_texture(str(scene1_dir / "Chief Thinking.png"))
 
         # Steam particles rising from the soup bowl on the dining table
@@ -210,6 +208,7 @@ class Scene8View(BaseGameView):
 
     def on_show_view(self):
         super().on_show_view()
+        self.audio.play_bgm("modern_kitchen", volume=0.18)
         if self.world_cam is None and self.window:
             self.world_cam = arcade.camera.Camera2D(window=self.window)
             self.ui_cam = arcade.camera.Camera2D(window=self.window)
@@ -415,8 +414,9 @@ class Scene8View(BaseGameView):
 
         # Override prompt when near dining table for S08 clear table & box inspection
         px, py = self.player.x, self.player.y
-        dist_table = math.hypot(px - 1265, py - 240)
-        if dist_table < 130 and not self.dialogue.active:
+        dist_to_table = math.hypot(max(0, 1145 - px, px - 1385), max(0, 160 - py, py - 350))
+        near_table = dist_to_table < 50 or math.hypot(px - 1265, py - 240) < 165
+        if near_table and not self.dialogue.active:
             self._draw_world_prompt(1265, 340, "[Click or E] Examine Table", scale=1.0 + 0.05 * pulse, highlight=True)
         elif active_prompt:
             wx, wy, prompt_text, is_highlight = active_prompt
@@ -594,8 +594,8 @@ class Scene8View(BaseGameView):
         px, py = self.player.x, self.player.y
 
         # 1. Dining Table Interaction -> Enter S08 Midnight Mode!
-        dist_table = math.hypot(px - 1265, py - 240)
-        if dist_table < 130:
+        dist_to_table = math.hypot(max(0, 1145 - px, px - 1385), max(0, 160 - py, py - 350))
+        if dist_to_table < 50 or math.hypot(px - 1265, py - 240) < 165:
             self._enter_tabletop_cards_mode()
             return
 
@@ -725,10 +725,11 @@ class Scene8View(BaseGameView):
 
         vx, vy = self._window_to_virtual_coords(x, y)
         if self.mode == MODE_EXPLORE_HOUSE:
-            near_table = math.hypot(self.player.x - 1265, self.player.y - 240) < 130
+            dist_to_table = math.hypot(max(0, 1145 - self.player.x, self.player.x - 1385), max(0, 160 - self.player.y, self.player.y - 350))
+            near_table = dist_to_table < 50 or math.hypot(self.player.x - 1265, self.player.y - 240) < 165
             wx = vx + self.cam_x - SCREEN_WIDTH / 2
             wy = vy + self.cam_y - SCREEN_HEIGHT / 2
-            if near_table and abs(wx - 1265) <= 110 and 203 <= wy <= 365:
+            if near_table and abs(wx - 1265) <= 125 and 150 <= wy <= 365:
                 self._enter_tabletop_cards_mode()
             return
 

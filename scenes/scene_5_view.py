@@ -64,31 +64,21 @@ class Scene5View(BaseGameView):
         self.tex_pave = arcade.load_texture(str(street_dir / "street_sidewalk_pave.png"))
         
         # Enhanced anime assets & Animated Rain Mansion (5 Frames)
-        self.tex_house_frames = []
-        self.tex_gate_frames = []
-        for i in range(5):
-            f_path = street_dir / f"anime_mansion_rain_{i}.png"
-            if f_path.exists():
-                self.tex_house_frames.append(arcade.load_texture(str(f_path)))
-            g_path = street_dir / f"mansion_gate_fg_{i}.png"
-            if g_path.exists():
-                self.tex_gate_frames.append(arcade.load_texture(str(g_path)))
-        house_asset = street_dir / "anime_house_exterior.png"
-        self.tex_house = self.tex_house_frames[0] if self.tex_house_frames else arcade.load_texture(str(house_asset if house_asset.exists() else street_dir / "old_house_exterior.png"))
-        if not self.tex_house_frames:
-            self.tex_house_frames = [self.tex_house]
+        self.tex_house_frames = [
+            arcade.load_texture(str(street_dir / f"anime_mansion_rain_{i}.png"))
+            for i in range(5)
+        ]
+        self.tex_gate_frames = [
+            arcade.load_texture(str(street_dir / f"mansion_gate_fg_{i}.png"))
+            for i in range(5)
+        ]
+        self.tex_house = self.tex_house_frames[0]
         self.house_anim_timer = 0.0
         self.house_frame_idx = 0
         self.house_frame_duration = 0.09  # ~11 FPS for crisp, fluid rain animation
-        
-        shelter_asset = street_dir / "anime_bus_shelter.png"
-        self.tex_shelter = arcade.load_texture(str(shelter_asset if shelter_asset.exists() else street_dir / "bus_stop_shelter.png"))
-        
-        vending_asset = street_dir / "anime_vending_machine.png"
-        if not vending_asset.exists():
-            vending_asset = street_dir / "vending_machine.png"
-        self.tex_vending = arcade.load_texture(str(vending_asset)) if vending_asset.exists() else None
-        
+
+        self.tex_shelter = arcade.load_texture(str(street_dir / "anime_bus_shelter.png"))
+        self.tex_vending = arcade.load_texture(str(street_dir / "anime_vending_machine.png"))
         self.tex_lamp = arcade.load_texture(str(street_dir / "streetlight.png"))
 
         # Dialogue portraits
@@ -232,6 +222,7 @@ class Scene5View(BaseGameView):
 
     def on_show_view(self):
         super().on_show_view()
+        self.audio.play_bgm("modern_rainy", volume=0.18)
         self.audio.play("rain_loop", volume_scale=0.55, loop=True)
 
     def on_hide_view(self):

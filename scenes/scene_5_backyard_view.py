@@ -54,7 +54,6 @@ class BackyardView(BaseGameView):
         # Character portraits
         scene1_dir = ASSETS_DIR / "Scene 1"
         self.portrait_chef = arcade.load_texture(str(scene1_dir / "Modern Chief.png"))
-        self.portrait_thinking = arcade.load_texture(str(scene1_dir / "Chief Thinking.png"))
 
         # Lockpicking State
         self.picking_lock = False
@@ -101,6 +100,7 @@ class BackyardView(BaseGameView):
 
     def on_show_view(self):
         super().on_show_view()
+        self.audio.play_bgm("modern_rainy", volume=0.18)
         self.keys.clear()
         self.fade_in_alpha = 255.0
         self.world_cam = arcade.camera.Camera2D(window=self.window)

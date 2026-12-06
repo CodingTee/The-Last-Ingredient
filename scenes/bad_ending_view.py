@@ -41,8 +41,6 @@ class BadEndingView(BaseGameView):
 
         # Background textures
         self.tex_future = self._safe_load_tex(ASSETS_DIR / "future_lab" / "room_background.png")
-        self.tex_future_counter = self._safe_load_tex(ASSETS_DIR / "future_lab" / "cooking" / "counter.png")
-        self.tex_future_pan = self._safe_load_tex(ASSETS_DIR / "future_lab" / "cooking" / "pan.png")
         self.tex_prehistoric = self._safe_load_tex(ASSETS_DIR / "prehistoric" / "prehistoric_ground.png")
         self.tex_dino_normal = self._safe_load_tex(ASSETS_DIR / "Scene 9" / "Juvenile Dino.png")
         self.tex_dino_hurt = self._safe_load_tex(ASSETS_DIR / "Scene 9" / "Juvenile Dino Hurt.png")
@@ -75,6 +73,8 @@ class BadEndingView(BaseGameView):
         self.b07_textures = None
         self.b07_phase = 0  # Zero-based storyboard index
         self.b07_stills = None
+        self.b07_elapsed = 0.0
+        self.b07_durations = (5.0, 4.0, 6.0, 6.0, 9.0)
         self.achievement_banner_y = -100.0
         self.is_new_achievement = False
 
@@ -94,6 +94,10 @@ class BadEndingView(BaseGameView):
 
     def on_show_view(self):
         super().on_show_view()
+        if self.stage == "B07":
+            self.audio.play_bgm("b07", volume=0.20)
+        else:
+            self.audio.play_bgm("heartbreaking", volume=0.18)
         if self.stage == "B05":
             self._enter_b05()
             return
@@ -176,7 +180,11 @@ class BadEndingView(BaseGameView):
             self.b06_card_timer += dt
 
         elif self.stage == "B07":
-            if self.b07_phase == 6 and self.is_new_achievement:
+            self.b07_elapsed += dt
+            while self.b07_phase < 5 and self.b07_elapsed >= self.b07_durations[self.b07_phase]:
+                self.b07_elapsed -= self.b07_durations[self.b07_phase]
+                self._advance_b07()
+            if self.b07_phase == 5 and self.is_new_achievement:
                 target_y = SCREEN_HEIGHT - 65.0
                 self.achievement_banner_y += (target_y - self.achievement_banner_y) * min(1.0, dt * 5.0)
 
@@ -293,12 +301,6 @@ class BadEndingView(BaseGameView):
     # -------------------------------------------------------------------------
     def _draw_b02(self):
         self._draw_fitted_bg(self.tex_future, tint=(140, 160, 190, 255))
-
-        # Counter Overlay
-        if self.tex_future_counter:
-            arcade.draw_texture_rect(self.tex_future_counter, arcade.XYWH(SCREEN_WIDTH / 2, 220, SCREEN_WIDTH, 440))
-        if self.tex_future_pan:
-            arcade.draw_texture_rect(self.tex_future_pan, arcade.XYWH(SCREEN_WIDTH / 2 - 120, 260, 380, 190))
 
         # Top Station HUD
         self._draw_card_box(SCREEN_WIDTH / 2, SCREEN_HEIGHT - 130, 860, 150)
@@ -666,12 +668,12 @@ class BadEndingView(BaseGameView):
                 asset_dir = ASSETS_DIR / "endings" / "b07"
                 self.b07_stills = [
                     arcade.load_texture(asset_dir / f"shot_{shot}.png")
-                    for shot in range(2, 7)
+                    for shot in (2, 3, 5, 6)
                 ]
-            background = self.b07_stills[min(self.b07_phase - 1, 4)]
+            background = self.b07_stills[min(self.b07_phase - 1, 3)]
             arcade.draw_texture_rect(background, self._b07_cover(background))
 
-        if self.b07_phase == 6:
+        if self.b07_phase == 5:
             arcade.draw_rect_filled(
                 arcade.XYWH(SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2, SCREEN_WIDTH, SCREEN_HEIGHT),
                 (18, 10, 4, 205),
@@ -688,7 +690,6 @@ class BadEndingView(BaseGameView):
             "7:30 AM",
             "",
             "Homeowner: Who are you? How did you get in?",
-            "Chef: I'm sorry.",
             "",
             "I kept looking for the moment it all went wrong. In the end, I was the one who couldn't stop.",
         )
@@ -696,7 +697,6 @@ class BadEndingView(BaseGameView):
         if caption:
             arcade.draw_rect_filled(arcade.XYWH(640, 120, 1040, 40), (18, 12, 8, 205))
             arcade.draw_text(caption, 640, 120, (255, 239, 213), 16, anchor_x="center", anchor_y="center")
-        self._draw_button("CONTINUE", 640, 55, 320, 44, hotkey="SPACE / ENTER")
 
     def _draw_b07_achievement_banner(self):
         cx = SCREEN_WIDTH / 2
@@ -773,10 +773,7 @@ class BadEndingView(BaseGameView):
                 self._advance_b06()
 
         elif self.stage == "B07":
-            if self.b07_phase < 6:
-                if abs(x - 640) <= 160 and abs(y - 55) <= 22:
-                    self._advance_b07()
-            elif abs(y - 255) <= 28:
+            if self.b07_phase == 5 and abs(y - 255) <= 28:
                 if abs(x - 462) <= 150:
                     from scenes.menu_view import MenuView
                     self.window.show_view(MenuView())
@@ -828,9 +825,6 @@ class BadEndingView(BaseGameView):
                 self._advance_b05()
             elif self.stage == "B06":
                 self._advance_b06()
-            elif self.stage == "B07":
-                if self.b07_phase < 6:
-                    self._advance_b07()
 
     def _advance_b01(self):
         from scenes.future_integrated_view import FutureLabView
@@ -865,6 +859,7 @@ class BadEndingView(BaseGameView):
             self.stage = "B07"
             self.trigger_white_flash()
             self.audio.play("clock_chime", volume_scale=0.8)
+            self.audio.play_bgm("b07", volume=0.20)
         else:
             self.audio.play("montage_impact", volume_scale=0.8)
 
@@ -872,7 +867,7 @@ class BadEndingView(BaseGameView):
         self.b07_phase += 1
         if self.b07_phase == 2:
             self.audio.play("door_creak", volume_scale=0.8)
-        elif self.b07_phase == 6:
+        elif self.b07_phase == 5:
             self.is_new_achievement = unlock_achievement("A Fate of My Own Making")
             if self.is_new_achievement:
                 self.audio.play("achievement", volume_scale=0.9)

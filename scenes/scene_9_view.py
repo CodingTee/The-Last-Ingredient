@@ -29,7 +29,8 @@ if str(ROOT_DIR) not in sys.path:
 import arcade
 from arcade.types.rect import LRBT
 
-from core.constants import SCREEN_WIDTH, SCREEN_HEIGHT, COLOR_GOLD, SOUNDS_DIR
+from core.constants import SCREEN_WIDTH, SCREEN_HEIGHT, COLOR_GOLD, SOUNDS_DIR, GAME_ROOT
+ROOT_DIR = GAME_ROOT
 from core.dialogue import DialogueBox
 from core.audio import AudioManager
 from core.player import Player, FEET_OFFSET
@@ -66,6 +67,11 @@ HUNTER_START = (WORLD_WIDTH - 240.0, WORLD_HEIGHT - 220.0)
 # (which sits ~360px from camp centre) and inside the dino's 320px clear
 # zone, so the scripted walk can actually reach it.
 APPROACH_TARGET = (DINO_X, DINO_Y + 200.0)
+# 2026-12-04: the straight start->target line cut through standing stones
+# [1] and [4] (min distance 8.6px / 9.5px vs collider radius 86-148px), so the
+# scripted walk stalled against them. Route via a south detour instead. Probe
+# (/tmp/probe_s09e.py): both legs clear every collider by >=29px.
+APPROACH_WAYPOINT = (1000.0, 1400.0)
 
 # Switch: S10+ must check this so the fixed-memory message never re-pops.
 SHOW_MEMORY_MESSAGE_ONCE = True
@@ -101,6 +107,9 @@ class Scene9View(PrehistoricExploreView):
         # place() syncs the sprite immediately so it does not linger at the
         # explore spawn (which sits right on the dino scene the camera opens on).
         self.player.place(*HUNTER_START)
+        # Approach is a two-leg walk (detour -> dino) so the scripted body does
+        # not stall against the standing-stone ring. Reset on every approach.
+        self.approach_via_waypoint = True
 
         # Tribespeople NPCs around the baby dinosaur.
         self.tribespeople = []
@@ -181,6 +190,7 @@ class Scene9View(PrehistoricExploreView):
     # ===================================================================
     def on_show_view(self):
         super().on_show_view()
+        self.audio.play_bgm("prehistoric", volume=0.18)
         path = SOUNDS_DIR / "forest_ambience.wav"
         if path.exists():
             try:
@@ -201,6 +211,7 @@ class Scene9View(PrehistoricExploreView):
         self.phase = PHASE_APPROACH
         self.phase_timer = 0.0
         self.fade_alpha = 255  # fade back into the map
+        self.approach_via_waypoint = True
 
     def _enter_encounter(self):
         self.phase = PHASE_ENCOUNTER
@@ -311,18 +322,25 @@ class Scene9View(PrehistoricExploreView):
 
         elif self.phase == PHASE_APPROACH:
             self.fade_alpha = max(0, self.fade_alpha - dt * 320)
-            dx = APPROACH_TARGET[0] - self.player.x
-            dy = APPROACH_TARGET[1] - self.player.y
+            # Two-leg walk: reach the south detour first, then head to the dino.
+            # A single straight line ran through standing stones [1] and [4]
+            # and stalled the body (2026-12-04 probe).
+            goal = APPROACH_WAYPOINT if self.approach_via_waypoint else APPROACH_TARGET
+            dx = goal[0] - self.player.x
+            dy = goal[1] - self.player.y
             dist = math.hypot(dx, dy)
             if dist > 10:
                 self.player.update(dt, dx / dist, dy / dist,
                                    dust_particles=self.dust,
                                    bounds=(160, WORLD_WIDTH - 160, 200, WORLD_HEIGHT - 200))
             else:
-                self.player.update(dt, 0, 0, dust_particles=self.dust,
-                                   bounds=(160, WORLD_WIDTH - 160, 200, WORLD_HEIGHT - 200))
-                self._enter_encounter()
-                return
+                if self.approach_via_waypoint:
+                    self.approach_via_waypoint = False
+                else:
+                    self.player.update(dt, 0, 0, dust_particles=self.dust,
+                                       bounds=(160, WORLD_WIDTH - 160, 200, WORLD_HEIGHT - 200))
+                    self._enter_encounter()
+                    return
             # Keep the body out of prop / standing-stone bases even on the
             # scripted walk, so it slides around (never through) the ring.
             self._resolve_collisions()
@@ -377,7 +395,8 @@ class Scene9View(PrehistoricExploreView):
             move_x -= 1.0
         if arcade.key.D in hk or arcade.key.RIGHT in hk:
             move_x += 1.0
-        self.player.update(dt, move_x, move_y, dust_particles=self.dust, bounds=bounds)
+        is_sprint = (arcade.key.LSHIFT in hk or arcade.key.RSHIFT in hk)
+        self.player.update(dt, move_x, move_y, dust_particles=self.dust, bounds=bounds, sprint=is_sprint)
         self._resolve_collisions()
         for tp in self.tribespeople:
             tp.update(dt, 0, 0, bounds=bounds)

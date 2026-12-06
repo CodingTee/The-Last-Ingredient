@@ -838,6 +838,7 @@ class KitchenView(BaseGameView):
 
 
         self.key_down = False
+        self.key_shift = False
 
 
 
@@ -1459,21 +1460,8 @@ class KitchenView(BaseGameView):
 
 
     def on_show_view(self):
-
-
-
-
-
-
-
         super().on_show_view()
-
-
-
-
-
-
-
+        self.audio.play_bgm("modern_kitchen", volume=0.18)
         if self.world_cam is None and self.window:
 
 
@@ -1530,7 +1518,7 @@ class KitchenView(BaseGameView):
 
 
 
-        self.key_left=self.key_right=self.key_up=self.key_down=False
+        self.key_left=self.key_right=self.key_up=self.key_down=self.key_shift=False
 
 
 
@@ -1562,7 +1550,7 @@ class KitchenView(BaseGameView):
 
 
 
-        self.key_left=self.key_right=self.key_up=self.key_down=False
+        self.key_left=self.key_right=self.key_up=self.key_down=self.key_shift=False
 
 
 
@@ -2062,6 +2050,8 @@ class KitchenView(BaseGameView):
                 floor_y_max = max_feet_y + self.player.feet_offset - 8.0
                 door_obstacles = self.dining.obstacles
 
+            self.player.speed = 360.0 if self.key_shift else 220.0
+            self.player.step_interval = 0.09 if self.key_shift else 0.13
             self.player.update(
                 dt, move_x, move_y,
                 dust_particles=self.dust_particles,
@@ -3871,7 +3861,7 @@ class KitchenView(BaseGameView):
 
 
 
-                self.key_left=self.key_right=self.key_up=self.key_down=False
+                self.key_left=self.key_right=self.key_up=self.key_down=self.key_shift=False
 
 
 
@@ -3960,6 +3950,8 @@ class KitchenView(BaseGameView):
 
 
                 self.key_down = True
+            elif key in (arcade.key.LSHIFT, arcade.key.RSHIFT):
+                self.key_shift = True
 
 
 
@@ -4064,6 +4056,8 @@ class KitchenView(BaseGameView):
 
 
             self.key_down = False
+        elif key in (arcade.key.LSHIFT, arcade.key.RSHIFT):
+            self.key_shift = False
         if not (self.key_up or self.key_down or self.key_left or self.key_right):
             self.player.stop_footstep()
 
