@@ -5,11 +5,18 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/CodingTee/The-Last-Ingredient/releases/latest">
+    <img src="https://img.shields.io/badge/Release-v1.0.0-gold?style=flat" alt="Release v1.0.0">
+  </a>
   <img src="https://img.shields.io/badge/Python-3.10%2B-blue?logo=python&logoColor=white" alt="Python 3.10+">
   <img src="https://img.shields.io/badge/Engine-Arcade%203.x-orange" alt="Arcade Engine">
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-brightgreen" alt="Cross Platform">
   <img src="https://img.shields.io/badge/Course-ISE%20Group%2019-purple" alt="ISE Group 19">
   <img src="https://img.shields.io/badge/License-MIT-lightgrey" alt="License">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/01_main_menu.jpg" alt="The Last Ingredient - Main Menu" width="88%">
 </p>
 
 ---
@@ -21,6 +28,21 @@
 After a devastating restaurant food poisoning incident caused by an unverified sample, a dedicated chef loses everything: his career, his savings, and his family home. Desperate and wandering on a cold, rain-swept night, he slips into his foreclosed home to cook one final comforting bowl of egg noodle soup. At midnight (00:00), three mystical tarot cards—**The Beast**, **The Crown**, and **The Gear**—transport his consciousness across prehistory, a medieval royal palace, and a high-tech quantum laboratory.
 
 Along this journey through time, he uncovers a shocking temporal paradox: **the tragedies across all four eras originated from his own desperate attempts to travel back in time and "save" everyone.**
+
+---
+
+## 📸 Screenshots
+
+| **Act I · Modern Michelin Kitchen** | **Act II · Prehistoric Hearth Roasting** |
+| :---: | :---: |
+| ![Modern Michelin Kitchen](docs/screenshots/02_modern_kitchen.jpg) | ![Prehistoric Hearth Roasting](docs/screenshots/04_prehistoric_hearth.jpg) |
+| **Act III · 1910 Royal Court Kitchen** | **Act IV · Future Quantum Laboratory** |
+| ![Royal Court Kitchen](docs/screenshots/05_royal_court.jpg) | ![Future Quantum Laboratory](docs/screenshots/06_future_lab.jpg) |
+
+<p align="center">
+  <img src="docs/screenshots/03_midnight_tarot.jpg" alt="Midnight Tarot Cards" width="64%"><br>
+  <em>Midnight Crossroads — The Beast, The Crown, and The Gear</em>
+</p>
 
 ---
 
@@ -64,12 +86,21 @@ Along this journey through time, he uncovers a shocking temporal paradox: **the 
 
 ---
 
-## 🚀 Installation & Quick Start
+## 🚀 Download & Play
 
-### Prerequisites
-* Python 3.10, 3.11, 3.12, or 3.13.
+### Option 1: Standalone Release (Recommended — No Python Required)
+Download the latest pre-built package directly from the [**Releases Page**](https://github.com/CodingTee/The-Last-Ingredient/releases/latest):
 
-### Running the Game
+* **Windows (`TheLastIngredient-Windows.zip`)**
+  1. Download and unzip `TheLastIngredient-Windows.zip`.
+  2. Open the `TheLastIngredient` folder and double-click **`TheLastIngredient.exe`**.
+  3. *(If Windows SmartScreen warns about an unsigned app, click **More info → Run anyway**.)*
+* **macOS (`TheLastIngredient-macOS.zip`)**
+  1. Download and unzip `TheLastIngredient-macOS.zip`.
+  2. Right-click **`TheLastIngredient.app`** → **Open** (first launch only).
+  3. *(If macOS Gatekeeper blocks the unsigned app, run `xattr -cr TheLastIngredient.app` once in Terminal.)*
+
+### Option 2: Run from Source (Python 3.10+)
 
 1. **Install dependencies**:
    ```bash
@@ -89,8 +120,10 @@ Along this journey through time, he uncovers a shocking temporal paradox: **the 
 TheLastIngredient/
 ├── main.py                     # Main game entry point & window manager
 ├── requirements.txt            # Python dependencies (arcade>=3.0.0, pillow, numpy)
+├── TheLastIngredient.spec      # Cross-platform PyInstaller build specification
 ├── README.md                   # Project documentation & gameplay guide
-├── .gitignore                  # Optimized Git ignore specifications
+├── .github/workflows/          # Automated Windows & macOS release CI pipeline
+├── docs/screenshots/           # In-game showcase screenshots for README
 │
 ├── core/                       # Shared engine subsystems
 │   ├── constants.py            # Global dimensions, audio tokens, dynamic resolvers
