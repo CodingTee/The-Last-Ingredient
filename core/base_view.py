@@ -405,6 +405,19 @@ class BaseGameView(arcade.View):
             return 1.0
         return base_aspect / current_aspect
 
+    def _return_to_main_menu(self):
+        """Clean up active audio loops/footsteps and switch back to the main menu."""
+        self.is_paused = False
+        try:
+            from core.audio import AudioManager
+            am = AudioManager()
+            am.stop_footstep()
+            am.stop_all_loops()
+        except Exception:
+            pass
+        from scenes.menu_view import MenuView
+        self.window.show_view(MenuView())
+
     def handle_pause_key(self, key: int) -> bool:
         """Handle ESC to toggle pause menu, and ENTER while paused. Returns True if handled."""
         if key == arcade.key.ESCAPE:
@@ -415,9 +428,7 @@ class BaseGameView(arcade.View):
         if self.is_paused:
             if key in (arcade.key.ENTER, arcade.key.SPACE):
                 if self.hovered_pause_btn == "menu":
-                    self.is_paused = False
-                    from scenes.menu_view import MenuView
-                    self.window.show_view(MenuView())
+                    self._return_to_main_menu()
                 elif self.hovered_pause_btn == "exit":
                     self.window.close()
                 else:
@@ -448,9 +459,7 @@ class BaseGameView(arcade.View):
                 if btn_id == "resume":
                     self.is_paused = False
                 elif btn_id == "menu":
-                    self.is_paused = False
-                    from scenes.menu_view import MenuView
-                    self.window.show_view(MenuView())
+                    self._return_to_main_menu()
                 elif btn_id == "exit":
                     self.window.close()
                 break

@@ -604,6 +604,8 @@ class RoyalKitchenView(BaseGameView):
 
     def on_hide_view(self):
         if self.workstation:self.workstation.stop_input()
+        if getattr(self, "departure", None):
+            self.departure.stop()
 
     def on_resize(self, width: int, height: int):
         if getattr(self,"workstation",None):self.workstation.stop_input()

@@ -56,6 +56,8 @@ class Scene19View(BaseGameView):
         self.players.clear()
 
     def on_update(self, delta_time):
+        if self.is_paused:
+            return
         self.elapsed += delta_time
         cues = SHOTS[self.shot][3]
         while self.next_cue < len(cues):
@@ -67,6 +69,8 @@ class Scene19View(BaseGameView):
 
     def on_draw(self):
         self.clear((10, 8, 10, 255))
+        if self.window:
+            self.window.default_camera.use()
         width, height = self.window.get_size()
         shot, line, speaker, _, impact_at, strength = SHOTS[self.shot]
         ratio = "16x9" if width / height >= (16 / 9 + 16 / 10) / 2 else "16x10"
@@ -92,7 +96,7 @@ class Scene19View(BaseGameView):
         if line:
             arcade.draw_lrbt_rectangle_filled(0, width, 0, footer, (11, 8, 12, 195))
         font_size = max(10, min(25, width / 44))
-        action = "Continue to S20" if self.shot == len(SHOTS) - 1 else "Continue"
+        action = "Continue"
         for text, content, y, size in (
             (self.speaker, speaker.upper(), footer * 0.73, font_size * 0.65),
             (self.subtitle, line, footer * 0.39, font_size),
@@ -103,6 +107,7 @@ class Scene19View(BaseGameView):
             text.y = y
             text.font_size = size
             text.draw()
+        self.draw_pause_overlay()
 
     def advance(self):
         if self.elapsed < FADE_SECONDS:
@@ -117,14 +122,19 @@ class Scene19View(BaseGameView):
         self.next_cue = 0
 
     def on_key_press(self, symbol, modifiers):
+        if self.handle_pause_key(symbol):
+            return
         if symbol in (arcade.key.ENTER, arcade.key.SPACE):
             self.advance()
         elif symbol == arcade.key.F11:
-            self.window.set_fullscreen(not self.window.fullscreen)
-        elif symbol == arcade.key.ESCAPE:
-            self.window.close()
+            self.toggle_fullscreen()
+
+    def on_mouse_motion(self, x, y, dx, dy):
+        self.handle_pause_mouse_motion(x, y)
 
     def on_mouse_press(self, x, y, button, modifiers):
+        if self.handle_pause_mouse_press(x, y, button):
+            return
         if button == arcade.MOUSE_BUTTON_LEFT:
             self.advance()
 

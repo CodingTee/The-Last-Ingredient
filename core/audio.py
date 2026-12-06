@@ -293,15 +293,7 @@ class AudioManager:
             self._current_bgm_track = resolved_key
             self._current_bgm_volume = vol
             return player
-        except Exception as e:
-            return None
-            vol = min(1.0, max(0.0, volume))
-            player = arcade.play_sound(snd, volume=vol, loop=loop)
-            self._current_bgm_player = player
-            self._current_bgm_track = norm_key
-            self._current_bgm_volume = vol
-            return player
-        except Exception as e:
+        except Exception:
             return None
 
     def stop_bgm(self):
