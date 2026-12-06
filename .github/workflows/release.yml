@@ -30,10 +30,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: "pip"
@@ -62,7 +62,7 @@ jobs:
           ditto -c -k --sequesterRsrc --keepParent dist/TheLastIngredient.app ${{ matrix.archive_name }}
 
       - name: Upload build artifact (downloadable for testing)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.os_label }}-build
           path: ${{ matrix.archive_name }}
@@ -76,13 +76,13 @@ jobs:
 
     steps:
       - name: Download Windows & macOS build zips
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: release-assets
           merge-multiple: true
 
       - name: Create / Update GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: release-assets/*.zip
           generate_release_notes: true

@@ -25,7 +25,7 @@ from core.constants import (
     SCENE_1_DIR, START_FULLSCREEN
 )
 from core.particles import Raindrop, GourmetSteamParticle
-from core.dialogue import DialogueBox
+from core.dialogue import DialogueBox, draw_rounded_rect_filled, draw_rounded_rect_outline
 from core.audio import AudioManager
 from core.base_view import BaseGameView
 
@@ -235,9 +235,21 @@ class ModernKitchenView(BaseGameView):
         self.choice_resolved = False
         self.dialogue.start_dialogue(script)
 
+    def _open_response_choices(self):
+        """Show Chef's branching responses integrated directly inside the unified DialogueBox."""
+        self.choice_active = True
+        self.choice_hovered = None
+        self.dialogue.show_choices(
+            [
+                "\"I know... but something is still missing.\"",
+                "\"They are too noob to taste something good.\"",
+            ],
+            on_select=self._select_response_choice,
+            hint="CHEF'S RESPONSE · [1-2 / CLICK]",
+        )
+
     def _select_response_choice(self, choice_idx: int):
         """Handle player's branching dialogue choice for Chef."""
-        self.audio.play("click", volume_scale=0.7)
         self.choice_active = False
         self.choice_resolved = True
         if choice_idx == 0:
@@ -402,7 +414,7 @@ class ModernKitchenView(BaseGameView):
         if self.dialogue.active:
             cur_line = self.dialogue.lines[self.dialogue.current_idx]
             speaker = cur_line[0]
-            if "Colleague" in speaker or self.dialogue.current_idx >= 1:
+            if "Colleague" in speaker or self.dialogue.current_idx >= 1 or getattr(self, "choice_resolved", False):
                 # Flush alignment with outer door frame edge (flush with door frame outer seam at x=944.0: center x=980.0)
                 self.apprentice_target_x = 980.0
             else:
@@ -426,8 +438,7 @@ class ModernKitchenView(BaseGameView):
         # Check if choice should become active (Colleague finishes asking line 1)
         if not getattr(self, "choice_resolved", False) and not self.choice_active and self.dialogue.active:
             if self.dialogue.current_idx == 1 and self.dialogue.text_progress >= len(self.dialogue._wrapped_lines[1]):
-                self.choice_active = True
-                self.choice_hovered = None
+                self._open_response_choices()
 
         # When branch dialogue reaches Colleague's reply, apprentice stands beside table
         if self.dialogue.active:
@@ -472,8 +483,8 @@ class ModernKitchenView(BaseGameView):
 
         corr = self.aspect_ratio_correction
 
-        # 3. Colleague Peeking from Pantry Door Frame (Back Door - only before clock CG)
-        if not self.apprentice_moved_to_table and self.dialogue.active and self.dialogue.current_idx >= 1:
+        # 3. Colleague Peeking from Pantry Door Frame (Back Door - until she moves to table)
+        if not self.apprentice_moved_to_table and self.dialogue.active and (self.dialogue.current_idx >= 1 or getattr(self, "choice_resolved", False)):
             # 3.1 Body emerges from left behind door frame
             arcade.draw_texture_rect(
                 self.apprentice_door_body_tex,
@@ -541,12 +552,8 @@ class ModernKitchenView(BaseGameView):
         for s in self.steak_steam:
             s.draw()
 
-        # 9. Cinematic Dialogue Box (with right-side colleague avatar and left-side chef avatar)
+        # 9. Unified Cinematic Dialogue & Integrated Choice Box
         self.dialogue.draw(corr)
-
-        # 9.5 Branching Dialogue Choice Modal
-        if self.choice_active:
-            self._draw_choice_modal(corr)
 
         # 10. Close-up Camera on Recipe Notebook: "The Last Ingredient?"
         if self.phase == PHASE_S01_NOTEBOOK:
@@ -680,99 +687,67 @@ class ModernKitchenView(BaseGameView):
             color=Color(255, 255, 255, knife_alpha)
         )
 
-        # 8. Sleek Glassmorphic Prompt & Instruction Banners
+        # 8. Sleek Unified Rounded Dark-Navy Prompt & Instruction Banners
         # Top Header Banner
         top_y = 660
-        arcade.draw_rect_filled(
-            arcade.XYWH(SCREEN_WIDTH / 2, top_y, 520, 52),
-            Color(18, 16, 22, int(215 * zoom_val))
+        draw_rounded_rect_filled(
+            SCREEN_WIDTH / 2, top_y, 440, 46, 23,
+            Color(11, 17, 30, int(230 * zoom_val))
         )
-        arcade.draw_rect_outline(
-            arcade.XYWH(SCREEN_WIDTH / 2, top_y, 520, 52),
-            Color(215, 175, 110, int(190 * zoom_val)),
+        draw_rounded_rect_outline(
+            SCREEN_WIDTH / 2, top_y, 440, 46, 23,
+            Color(54, 78, 114, int(195 * zoom_val)),
             border_width=1.5
         )
         arcade.draw_text(
             "✦ FIRST-PERSON CARVING ✦",
-            SCREEN_WIDTH / 2, top_y - 7,
-            Color(255, 240, 210, alpha),
-            14, anchor_x="center", bold=True
+            SCREEN_WIDTH / 2, top_y,
+            Color(242, 246, 255, alpha),
+            13.5, anchor_x="center", anchor_y="center", bold=True
         )
 
         # Bottom Interaction / Completion Banner
-        bot_y = 68
+        bot_y = 64
         if not self.steak_cut_completed:
-            arcade.draw_rect_filled(
-                arcade.XYWH(SCREEN_WIDTH / 2, bot_y, 640, 56),
-                Color(16, 18, 26, int(220 * zoom_val))
+            draw_rounded_rect_filled(
+                SCREEN_WIDTH / 2, bot_y, 640, 52, 14,
+                Color(11, 17, 30, int(232 * zoom_val))
             )
-            arcade.draw_rect_outline(
-                arcade.XYWH(SCREEN_WIDTH / 2, bot_y, 640, 56),
-                Color(120, 185, 245, int(180 * zoom_val)),
+            draw_rounded_rect_outline(
+                SCREEN_WIDTH / 2, bot_y, 640, 52, 14,
+                Color(132, 206, 255, int(185 * zoom_val)),
                 border_width=1.5
             )
             arcade.draw_text(
                 "✦ [ DRAG KNIFE ALONG LINE ] or [ PRESS SPACE TO SLICE ] ✦",
-                SCREEN_WIDTH / 2, bot_y - 6,
-                Color(220, 235, 255, alpha),
-                13, anchor_x="center", bold=True
+                SCREEN_WIDTH / 2, bot_y,
+                Color(232, 240, 255, alpha),
+                13, anchor_x="center", anchor_y="center", bold=True
             )
         else:
             pulse_gold = 0.5 + 0.5 * math.sin(self.t * 5.0)
-            border_c = Color(255, int(190 + 45 * pulse_gold), 90, alpha)
-            arcade.draw_rect_filled(
-                arcade.XYWH(SCREEN_WIDTH / 2, bot_y, 680, 60),
-                Color(28, 22, 16, int(235 * zoom_val))
+            border_c = Color(246, int(204 + 28 * pulse_gold), 132, alpha)
+            draw_rounded_rect_filled(
+                SCREEN_WIDTH / 2, bot_y, 660, 58, 14,
+                Color(11, 17, 30, int(238 * zoom_val))
             )
-            arcade.draw_rect_outline(
-                arcade.XYWH(SCREEN_WIDTH / 2, bot_y, 680, 60),
+            draw_rounded_rect_outline(
+                SCREEN_WIDTH / 2, bot_y, 660, 58, 14,
                 border_c,
-                border_width=2.0
+                border_width=1.8
             )
             arcade.draw_text(
                 "✨ PERFECT SEAR & TENDER SLICE ✨",
-                SCREEN_WIDTH / 2, bot_y + 6,
-                Color(255, 225, 140, alpha),
-                13, anchor_x="center", bold=True
+                SCREEN_WIDTH / 2, bot_y + 10,
+                Color(246, 214, 142, alpha),
+                13, anchor_x="center", anchor_y="center", bold=True
             )
             arcade.draw_text(
                 "[ CLICK ANYWHERE OR PRESS SPACE TO TASTE ]",
-                SCREEN_WIDTH / 2, bot_y - 14,
-                Color(255, 255, 255, int(230 * zoom_val)),
-                12, anchor_x="center"
+                SCREEN_WIDTH / 2, bot_y - 12,
+                Color(232, 240, 255, int(230 * zoom_val)),
+                11.5, anchor_x="center", anchor_y="center"
             )
-
-    # ---------------------------------------------------------------- Branching Choice Modal
-    def _draw_choice_modal(self, corr: float):
-        """Draw interactive dialogue response choices for the Chef."""
-        cx = SCREEN_WIDTH / 2
-        bw = 700 * corr
-        bh = 46
-
-        # Header Pill
-        arcade.draw_rect_filled(arcade.XYWH(cx, 312, 280 * corr, 24), (16, 20, 28, 230))
-        arcade.draw_rect_outline(arcade.XYWH(cx, 312, 280 * corr, 24), (255, 215, 100, 180), 1.2)
-        arcade.draw_text("CHEF'S RESPONSE", cx, 312, COLOR_GOLD, 10, anchor_x="center", anchor_y="center", bold=True)
-
-        # Choice 0: Original ("I know... but something is still missing.")
-        c0_y = 268
-        bg0 = (46, 36, 26, 240) if self.choice_hovered == 0 else (20, 24, 32, 225)
-        border0 = (255, 220, 120, 255) if self.choice_hovered == 0 else (120, 135, 155, 140)
-        bw0 = 2.0 if self.choice_hovered == 0 else 1.2
-        arcade.draw_rect_filled(arcade.XYWH(cx, c0_y, bw, bh), bg0)
-        arcade.draw_rect_outline(arcade.XYWH(cx, c0_y, bw, bh), border0, bw0)
-        arcade.draw_text("[ 1 ]", cx - bw / 2 + 20, c0_y, (255, 215, 100) if self.choice_hovered == 0 else (180, 185, 195), 12, bold=True, anchor_y="center")
-        arcade.draw_text("\"I know... but something is still missing.\"", cx - bw / 2 + 65, c0_y, (255, 255, 255), 12, bold=True, anchor_y="center")
-
-        # Choice 1: "They are too noob to taste something good."
-        c1_y = 214
-        bg1 = (46, 28, 32, 240) if self.choice_hovered == 1 else (20, 24, 32, 225)
-        border1 = (255, 150, 140, 255) if self.choice_hovered == 1 else (120, 135, 155, 140)
-        bw1 = 2.0 if self.choice_hovered == 1 else 1.2
-        arcade.draw_rect_filled(arcade.XYWH(cx, c1_y, bw, bh), bg1)
-        arcade.draw_rect_outline(arcade.XYWH(cx, c1_y, bw, bh), border1, bw1)
-        arcade.draw_text("[ 2 ]", cx - bw / 2 + 20, c1_y, (255, 140, 130) if self.choice_hovered == 1 else (180, 185, 195), 12, bold=True, anchor_y="center")
-        arcade.draw_text("\"They are too noob to taste something good.\"", cx - bw / 2 + 65, c1_y, (255, 255, 255), 12, bold=True, anchor_y="center")
 
     # ---------------------------------------------------------------- Notebook Closeup
     def _draw_notebook_closeup(self, corr: float):
@@ -816,17 +791,9 @@ class ModernKitchenView(BaseGameView):
             self.toggle_fullscreen()
             return
 
-        if self.choice_active:
-            if key in (arcade.key.KEY_1, arcade.key.NUM_1, arcade.key.A):
-                self._select_response_choice(0)
-            elif key in (arcade.key.KEY_2, arcade.key.NUM_2, arcade.key.B):
-                self._select_response_choice(1)
-            elif key in (arcade.key.UP, arcade.key.W):
-                self.choice_hovered = 0
-            elif key in (arcade.key.DOWN, arcade.key.S):
-                self.choice_hovered = 1
-            elif key == arcade.key.ENTER and self.choice_hovered is not None:
-                self._select_response_choice(self.choice_hovered)
+        if self.dialogue.has_choices:
+            self.dialogue.handle_key_press(key)
+            self.choice_hovered = self.dialogue.choice_hovered
             return
 
         if self.phase == PHASE_S01_STEAK_CUT:
@@ -858,25 +825,10 @@ class ModernKitchenView(BaseGameView):
                     return
                 # If on line 1 before choice resolved (Colleague line), skip typing and reveal choices
                 if not getattr(self, "choice_resolved", False) and self.dialogue.current_idx == 1:
-                    if self.dialogue.text_progress < len(self.dialogue._wrapped_lines[1]):
-                        self.dialogue.text_progress = len(self.dialogue._wrapped_lines[1])
-                    self.choice_active = True
-                    self.choice_hovered = None
+                    self._open_response_choices()
                     return
                 self.dialogue.advance()
             return
-
-    def _choice_at(self, vx: float, vy: float):
-        """Return 0 or 1 if virtual coordinates lie strictly inside a response choice box, else None."""
-        corr = getattr(self, "aspect_ratio_correction", 1.0)
-        cx = SCREEN_WIDTH / 2
-        bw = 700 * corr
-        if abs(vx - cx) <= bw / 2:
-            if abs(vy - 268) <= 23:
-                return 0
-            if abs(vy - 214) <= 23:
-                return 1
-        return None
 
     def on_mouse_motion(self, x, y, dx, dy):
         if self.handle_pause_mouse_motion(x, y):
@@ -884,8 +836,9 @@ class ModernKitchenView(BaseGameView):
 
         vx, vy = self.to_virtual_coords(x, y)
 
-        if self.choice_active:
-            self.choice_hovered = self._choice_at(vx, vy)
+        if self.dialogue.has_choices:
+            self.dialogue.handle_mouse_motion(vx, vy)
+            self.choice_hovered = self.dialogue.choice_hovered
             return
 
         if self.phase == PHASE_S01_STEAK_CUT:
@@ -899,10 +852,8 @@ class ModernKitchenView(BaseGameView):
 
         vx, vy = self.to_virtual_coords(x, y)
 
-        if self.choice_active:
-            hit = self._choice_at(vx, vy)
-            if hit is not None:
-                self._select_response_choice(hit)
+        if self.dialogue.has_choices:
+            self.dialogue.handle_mouse_press(vx, vy)
             return
 
         if self.phase == PHASE_S01_STEAK_CUT:
@@ -934,10 +885,7 @@ class ModernKitchenView(BaseGameView):
                 return
             # If advancing line 1 before choice resolved (Colleague line):
             if not getattr(self, "choice_resolved", False) and self.dialogue.current_idx == 1:
-                if self.dialogue.text_progress < len(self.dialogue._wrapped_lines[1]):
-                    self.dialogue.text_progress = len(self.dialogue._wrapped_lines[1])
-                self.choice_active = True
-                self.choice_hovered = None
+                self._open_response_choices()
                 return
             self.dialogue.advance()
             return

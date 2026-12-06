@@ -1,12 +1,14 @@
-"""Cinematic dialogue and narrative presentation system for The Last Ingredient (Option A Unified).
+"""Cinematic dialogue and narrative presentation system for The Last Ingredient.
 Features:
-- Dual-Mode Architecture:
-  1. Character Dialogue Mode: Floating glassmorphic panel with character avatar portrait
-     (Protagonist on the left, Interlocutor on the right) and themed nameplate badge.
+- Unified Rounded Visual Novel Architecture:
+  1. Character Dialogue & Integrated Choice Mode: Sleek dark-navy rounded panel with an
+     overlapping top-left pastel capsule speaker badge, smooth rounded character portrait card,
+     crisp typography, and stacked full-width rounded choice buttons integrated directly inside
+     the same panel when branching responses are active.
   2. Cinematic Letterbox Mode (Scene 19 Style): Full-width bottom letterbox bar with centered
      gold narration tag, centered high-contrast subtitle text, and subtle breathing continue prompt.
 - Automatic Avatar Resolution: If no explicit portrait is supplied for a character line,
-  DialogueBox automatically resolves and renders the appropriate era/character portrait bust!
+  DialogueBox automatically resolves and renders the appropriate era/character portrait bust.
 - Pre-computed natural word-wrapping with orphan/widow word balancing (zero mid-word line-jumps).
 - Sub-pixel free, ultra-crisp typography with Segoe UI font stack & drop-shadow contrast.
 """
@@ -20,13 +22,66 @@ from core.constants import ASSETS_DIR, COLOR_TEXT_WHITE
 DIALOG_W = 1120
 DIALOG_H = 152
 DIALOG_X = 640
-DIALOG_Y = 110
+DIALOG_Y = 100
+DIALOG_BOTTOM_MARGIN = 24
+DIALOG_RADIUS = 16.0
+CHOICE_ROW_H = 44.0
+CHOICE_ROW_GAP = 10.0
+CHOICE_RADIUS = 10.0
 
 FONT_FAMILY = ("Segoe UI", "Calibri", "Helvetica Neue", "Arial")
 FONT_SIZE_BODY = 16
 FONT_SIZE_SPEAKER = 13
 FONT_SIZE_PROMPT = 12
+FONT_SIZE_CHOICE = 13.5
+FONT_SIZE_CHOICE_KEY = 11.5
 FONT_SIZE_CINEMATIC = 17
+
+
+def build_rounded_rect_points(
+    cx: float, cy: float, w: float, h: float, radius: float, segments: int = 8
+) -> list[tuple[float, float]]:
+    """Build convex polygon vertices for a smooth anti-aliased rounded rectangle or capsule pill."""
+    r = max(0.0, min(float(radius), w * 0.5, h * 0.5))
+    hw, hh = w * 0.5, h * 0.5
+    if r <= 0.5:
+        return [(cx - hw, cy - hh), (cx + hw, cy - hh), (cx + hw, cy + hh), (cx - hw, cy + hh)]
+    x0, x1 = cx - hw, cx + hw
+    y0, y1 = cy - hh, cy + hh
+    pts: list[tuple[float, float]] = []
+    corners = (
+        (x1 - r, y1 - r, 0.0, math.pi * 0.5),
+        (x0 + r, y1 - r, math.pi * 0.5, math.pi),
+        (x0 + r, y0 + r, math.pi, math.pi * 1.5),
+        (x1 - r, y0 + r, math.pi * 1.5, math.pi * 2.0),
+    )
+    for ccx, ccy, a0, a1 in corners:
+        for i in range(segments + 1):
+            a = a0 + (a1 - a0) * (i / segments)
+            pts.append((ccx + math.cos(a) * r, ccy + math.sin(a) * r))
+    return pts
+
+
+def draw_rounded_rect_filled(
+    cx: float, cy: float, w: float, h: float, radius: float, color, segments: int = 8
+):
+    """Draw a smooth filled rounded rectangle or pill."""
+    arcade.draw_polygon_filled(build_rounded_rect_points(cx, cy, w, h, radius, segments), color)
+
+
+def draw_rounded_rect_outline(
+    cx: float, cy: float, w: float, h: float, radius: float, color, border_width: float = 1.5, segments: int = 8
+):
+    """Draw a smooth outlined rounded rectangle or pill."""
+    arcade.draw_polygon_outline(build_rounded_rect_points(cx, cy, w, h, radius, segments), color, border_width)
+
+
+def _pastel_pill_color(tag_color: tuple) -> tuple[int, int, int]:
+    """Derive a clean luminous pastel fill for the top-left speaker capsule pill."""
+    r = min(255, int(tag_color[0] * 0.70 + 82))
+    g = min(255, int(tag_color[1] * 0.70 + 82))
+    b = min(255, int(tag_color[2] * 0.70 + 82))
+    return (r, g, b)
 
 
 class AvatarRegistry:
@@ -150,12 +205,22 @@ class DialogueBox:
         self.blink_timer = 0.0
         self.era_hint = era_hint
 
+        # Integrated choice state (rendered directly inside the unified rounded dialogue box)
+        self.choices: list[str] = []
+        self.choice_callback = None
+        self.choice_hovered: int | None = None
+        self.choice_hint: str = "CHOOSE RESPONSE"
+        self._choice_rects: list[tuple[float, float, float, float]] = []
+
         # Cached text objects for character mode
         self._body_text_obj = None
         self._shadow_text_obj = None
         self._speaker_text_obj = None
         self._prompt_text_obj = None
         self._measure_text_obj = None
+        self._choice_hint_obj = None
+        self._choice_text_objs: list[arcade.Text] = []
+        self._choice_key_objs: list[arcade.Text] = []
 
         # Cached text objects for cinematic narration mode (Scene 19 style)
         self._cine_tag_obj = None
@@ -163,12 +228,16 @@ class DialogueBox:
         self._cine_shadow_obj = None
         self._cine_prompt_obj = None
 
+    @property
+    def has_choices(self) -> bool:
+        return bool(self.choices)
+
     def _ensure_text_objects(self):
         """Lazily initialize text rendering objects once OpenGL context is ready."""
         if self._body_text_obj is None:
             self._body_text_obj = arcade.Text(
                 "", 0, 0,
-                color=(COLOR_TEXT_WHITE[0], COLOR_TEXT_WHITE[1], COLOR_TEXT_WHITE[2], 255),
+                color=(242, 246, 255, 255),
                 font_name=FONT_FAMILY,
                 font_size=FONT_SIZE_BODY,
                 bold=True,
@@ -179,7 +248,7 @@ class DialogueBox:
             )
             self._shadow_text_obj = arcade.Text(
                 "", 0, 0,
-                color=(0, 0, 0, 240),
+                color=(0, 0, 0, 185),
                 font_name=FONT_FAMILY,
                 font_size=FONT_SIZE_BODY,
                 bold=True,
@@ -190,7 +259,7 @@ class DialogueBox:
             )
             self._speaker_text_obj = arcade.Text(
                 "", 0, 0,
-                color=(255, 255, 255, 255),
+                color=(12, 18, 32, 255),
                 font_name=FONT_FAMILY,
                 font_size=FONT_SIZE_SPEAKER,
                 bold=True,
@@ -199,9 +268,18 @@ class DialogueBox:
             )
             self._prompt_text_obj = arcade.Text(
                 "▶  [SPACE / CLICK to continue]", 0, 0,
-                color=(240, 200, 110, 240),
+                color=(165, 200, 240, 220),
                 font_name=FONT_FAMILY,
                 font_size=FONT_SIZE_PROMPT,
+                bold=True,
+                anchor_x="right",
+                anchor_y="center"
+            )
+            self._choice_hint_obj = arcade.Text(
+                "", 0, 0,
+                color=(142, 166, 202, 195),
+                font_name=FONT_FAMILY,
+                font_size=10.5,
                 bold=True,
                 anchor_x="right",
                 anchor_y="center"
@@ -249,6 +327,145 @@ class DialogueBox:
                 anchor_x="center",
                 anchor_y="center"
             )
+
+    def _ensure_choice_text_objs(self, count: int):
+        """Ensure enough cached arcade.Text objects exist for choice rows."""
+        self._ensure_text_objects()
+        while len(self._choice_text_objs) < count:
+            self._choice_text_objs.append(
+                arcade.Text(
+                    "", 0, 0,
+                    color=(232, 238, 250, 255),
+                    font_name=FONT_FAMILY,
+                    font_size=FONT_SIZE_CHOICE,
+                    bold=True,
+                    anchor_x="left",
+                    anchor_y="center"
+                )
+            )
+            self._choice_key_objs.append(
+                arcade.Text(
+                    "", 0, 0,
+                    color=(138, 158, 192, 175),
+                    font_name=FONT_FAMILY,
+                    font_size=FONT_SIZE_CHOICE_KEY,
+                    bold=True,
+                    anchor_x="right",
+                    anchor_y="center"
+                )
+            )
+
+    def show_choices(self, choices: list[str], on_select, hint: str = "CHOOSE RESPONSE"):
+        """Display integrated choice buttons directly inside the current rounded dialogue box."""
+        self._ensure_choice_text_objs(len(choices))
+        self.choices = list(choices)
+        self.choice_callback = on_select
+        self.choice_hovered = None
+        self.choice_hint = hint
+        if self.active and self.current_idx < len(self._wrapped_lines):
+            self.text_progress = len(self._wrapped_lines[self.current_idx])
+        self._refresh_choice_rects()
+
+    def clear_choices(self):
+        """Clear any active dialogue choices."""
+        self.choices = []
+        self.choice_callback = None
+        self.choice_hovered = None
+        self._choice_rects = []
+
+    def _refresh_choice_rects(self):
+        """Precompute exact choice button hit-test rects matching current viewport layout."""
+        if not self.choices or not self.active or self.current_idx >= len(self._wrapped_lines):
+            self._choice_rects = []
+            return
+        line = self.lines[self.current_idx]
+        speaker = line[0] if line[0] else ""
+        portrait = line[3] if len(line) > 3 else None
+        if len(line) > 4 and line[4] in ("left", "right"):
+            side = line[4]
+        else:
+            sp_lower = speaker.lower()
+            side = "right" if any(s in sp_lower for s in ("colleague", "apprentice", "supplier", "girl", "princess", "guard", "wife")) else "left"
+        is_narrator = self.is_narration_speaker(speaker)
+        if not is_narrator and portrait is None:
+            portrait = AvatarRegistry.get(speaker, side, self.era_hint)
+        full_text = self._wrapped_lines[self.current_idx]
+        layout = self._compute_character_layout(full_text, portrait is not None, side)
+        self._choice_rects = layout["choice_rects"]
+
+    def choice_at(self, vx: float, vy: float) -> int | None:
+        """Return hovered choice index for virtual coordinates (vx, vy), or None."""
+        if not self.choices:
+            return None
+        if not self._choice_rects:
+            self._refresh_choice_rects()
+        for idx, (rcx, rcy, rw, rh) in enumerate(self._choice_rects):
+            if abs(vx - rcx) <= rw * 0.5 and abs(vy - rcy) <= rh * 0.5:
+                return idx
+        return None
+
+    def select_choice(self, idx: int) -> bool:
+        """Select a choice by index and fire its callback."""
+        if not self.choices or idx < 0 or idx >= len(self.choices):
+            return False
+        self.audio.play("click", volume_scale=0.65)
+        cb = self.choice_callback
+        self.clear_choices()
+        if cb:
+            cb(idx)
+        return True
+
+    def handle_mouse_motion(self, vx: float, vy: float) -> bool:
+        """Update hovered choice state. Returns True if choices are active."""
+        if not self.choices:
+            return False
+        self.choice_hovered = self.choice_at(vx, vy)
+        return True
+
+    def handle_mouse_press(self, vx: float, vy: float) -> bool:
+        """Handle mouse click on integrated choices. Returns True if choices are active."""
+        if not self.choices:
+            return False
+        hit = self.choice_at(vx, vy)
+        if hit is not None:
+            self.select_choice(hit)
+        return True
+
+    def handle_key_press(self, key: int) -> bool:
+        """Handle keyboard selection (1-9, A/B, Up/Down, Enter/Space) for integrated choices."""
+        if not self.choices:
+            return False
+        n = len(self.choices)
+        num_keys = (
+            (arcade.key.KEY_1, arcade.key.NUM_1),
+            (arcade.key.KEY_2, arcade.key.NUM_2),
+            (arcade.key.KEY_3, arcade.key.NUM_3),
+            (arcade.key.KEY_4, arcade.key.NUM_4),
+            (arcade.key.KEY_5, arcade.key.NUM_5),
+        )
+        for i, pair in enumerate(num_keys):
+            if i < n and key in pair:
+                self.select_choice(i)
+                return True
+        if n == 2:
+            if key == arcade.key.A:
+                self.select_choice(0)
+                return True
+            if key == arcade.key.B:
+                self.select_choice(1)
+                return True
+        if key in (arcade.key.UP, arcade.key.W):
+            self.choice_hovered = (n - 1) if self.choice_hovered is None else (self.choice_hovered - 1) % n
+            self.audio.play("click", volume_scale=0.25)
+            return True
+        if key in (arcade.key.DOWN, arcade.key.S):
+            self.choice_hovered = 0 if self.choice_hovered is None else (self.choice_hovered + 1) % n
+            self.audio.play("click", volume_scale=0.25)
+            return True
+        if key in (arcade.key.ENTER, arcade.key.SPACE) and self.choice_hovered is not None:
+            self.select_choice(self.choice_hovered)
+            return True
+        return True
 
     def _precompute_smart_wrap(self, text: str, max_width: float) -> str:
         """Pre-compute stable line breaks with orphan/widow word prevention."""
@@ -298,6 +515,7 @@ class DialogueBox:
     def start_dialogue(self, script_lines, on_complete=None):
         """script_lines: list of (speaker, text[, color[, portrait_texture[, side]]]) tuples."""
         self._ensure_text_objects()
+        self.clear_choices()
         self.lines = list(script_lines)
         self._wrapped_lines = []
 
@@ -310,7 +528,7 @@ class DialogueBox:
             if is_narrator:
                 max_w = 1140
             else:
-                max_w = DIALOG_W - 150 - 72
+                max_w = DIALOG_W - 156 - 68
 
             wrapped = self._precompute_smart_wrap(raw_text, max_w)
             self._wrapped_lines.append(wrapped)
@@ -324,6 +542,8 @@ class DialogueBox:
 
     def advance(self):
         if not self.active or self.current_idx >= len(self._wrapped_lines):
+            return
+        if self.choices:
             return
 
         current_text = self._wrapped_lines[self.current_idx]
@@ -363,8 +583,8 @@ class DialogueBox:
 
         line = self.lines[self.current_idx]
         speaker = line[0] if line[0] else ""
-        raw_color = line[2] if len(line) > 2 else (235, 198, 110)
-        tag_color = raw_color if isinstance(raw_color, (tuple, list)) else (235, 198, 110)
+        raw_color = line[2] if len(line) > 2 else (132, 206, 255)
+        tag_color = raw_color if isinstance(raw_color, (tuple, list)) else (132, 206, 255)
         portrait = line[3] if len(line) > 3 else None
 
         # Determine side (protagonist left, interlocutors right)
@@ -386,35 +606,35 @@ class DialogueBox:
         display_text = full_wrapped_text[:int(self.text_progress)]
 
         # =====================================================================
-        # OPTION A: BRANCH 1 - CINEMATIC LETTERBOX SUBTITLE BAR (SCENE 19 STYLE)
+        # BRANCH 1 - CINEMATIC LETTERBOX SUBTITLE BAR (ONLY WHEN NO CHOICES)
         # =====================================================================
-        if is_narrator:
+        if is_narrator and not self.choices:
             self._draw_cinematic_letterbox(speaker, display_text, full_wrapped_text, tag_color)
             return
 
         # =====================================================================
-        # OPTION A: BRANCH 2 - UNIFIED CHARACTER DIALOGUE BOX WITH AVATAR BUST
+        # BRANCH 2 - UNIFIED ROUNDED CHARACTER DIALOGUE & INTEGRATED CHOICES
         # =====================================================================
         self._draw_character_dialogue(speaker, display_text, full_wrapped_text, tag_color, portrait, side, aspect_correction)
 
     def _draw_cinematic_letterbox(self, speaker: str, display_text: str, full_text: str, tag_color: tuple):
-        """Render Scene 19 style full-width cinematic letterbox subtitle bar."""
+        """Render Scene 19 style full-width cinematic letterbox subtitle bar harmonized with dark-navy theme."""
         left, right, bottom, top = get_current_viewport_rect()
         screen_w = right - left
         bar_h = 136
         cx = left + screen_w / 2
         cy = bottom + bar_h / 2
 
-        # 1. Full-width dark obsidian letterbox background
+        # 1. Full-width deep dark-navy letterbox background
         arcade.draw_rect_filled(
             arcade.XYWH(cx, cy, screen_w, bar_h),
-            (11, 8, 14, 225)
+            (11, 17, 30, 232)
         )
-        # Top specular sheen line
-        arcade.draw_line(left, bottom + bar_h, right, bottom + bar_h, (tag_color[0], tag_color[1], tag_color[2], 140), 1.5)
-        arcade.draw_line(left, bottom + bar_h - 1, right, bottom + bar_h - 1, (255, 255, 255, 30), 1.0)
+        # Top subtle sheen line
+        arcade.draw_line(left, bottom + bar_h, right, bottom + bar_h, (tag_color[0], tag_color[1], tag_color[2], 145), 1.5)
+        arcade.draw_line(left, bottom + bar_h - 1, right, bottom + bar_h - 1, (255, 255, 255, 28), 1.0)
 
-        # 2. Golden Header Tag (Centered)
+        # 2. Header Tag (Centered)
         tag_text = speaker.upper() if speaker.strip() else "NARRATION"
         if not tag_text.startswith("❖"):
             tag_text = f"❖   {tag_text}   ❖"
@@ -441,102 +661,142 @@ class DialogueBox:
         if self.text_progress >= len(full_text):
             pulse = math.sin(self.blink_timer * 4.5)
             alpha = int(170 + 75 * pulse)
-            self._cine_prompt_obj.color = (215, 203, 190, alpha)
+            self._cine_prompt_obj.color = (205, 215, 232, alpha)
             self._cine_prompt_obj.x = cx
             self._cine_prompt_obj.y = bottom + 22
             self._cine_prompt_obj.draw()
 
-    def _draw_character_dialogue(self, speaker: str, display_text: str, full_text: str, tag_color: tuple, portrait, side: str, aspect_correction: float):
-        """Render character dialogue box with portrait bust, nameplate, and typewriter effect."""
+    def _compute_character_layout(self, full_text: str, has_portrait: bool, side: str) -> dict:
+        """Compute exact panel and integrated choice-row geometry."""
         left, right, bottom, top = get_current_viewport_rect()
         screen_w = right - left
         base_dialog_cx = left + screen_w / 2
-        base_dialog_cy = bottom + DIALOG_Y
-        dialog_box_w = min(float(DIALOG_W), screen_w - 60.0)
+        dialog_box_w = min(float(DIALOG_W), screen_w - 64.0)
 
-        has_portrait = portrait is not None
-
-        # 1. Panel Geometry
-        panel_offset_x = 0
+        panel_offset_x = 0.0
         if has_portrait:
-            panel_offset_x = -75 if side == "right" else 75
-        panel_w = int(dialog_box_w - (150 if has_portrait else 0))
-        panel_h = int(DIALOG_H)
+            panel_offset_x = -80.0 if side == "right" else 80.0
+        panel_w = int(dialog_box_w - (160 if has_portrait else 0))
+
+        num_lines = max(1, full_text.count("\n") + 1)
+        text_block_h = num_lines * 28 + 6
+        top_pad = 32
+        mid_gap = 14
+        bot_pad = 20
+
+        if self.choices:
+            n = len(self.choices)
+            choices_total_h = int(n * CHOICE_ROW_H + max(0, n - 1) * CHOICE_ROW_GAP)
+            panel_h = max(DIALOG_H, top_pad + text_block_h + mid_gap + choices_total_h + bot_pad)
+        else:
+            panel_h = int(DIALOG_H)
+
+        panel_bottom = int(bottom + DIALOG_BOTTOM_MARGIN)
+        panel_top = panel_bottom + panel_h
         panel_cx = int(base_dialog_cx + panel_offset_x)
-        panel_cy = int(base_dialog_cy)
-        panel_top = panel_cy + panel_h // 2
-        panel_bottom = panel_cy - panel_h // 2
+        panel_cy = panel_bottom + panel_h // 2
         panel_left = panel_cx - panel_w // 2
         panel_right = panel_cx + panel_w // 2
 
-        # 2. Character Portrait Bust
+        choice_rects: list[tuple[float, float, float, float]] = []
+        if self.choices:
+            cw = float(panel_w - 64)
+            first_top = panel_top - top_pad - text_block_h - mid_gap
+            for i in range(len(self.choices)):
+                rcy = first_top - CHOICE_ROW_H * 0.5 - i * (CHOICE_ROW_H + CHOICE_ROW_GAP)
+                choice_rects.append((float(panel_cx), float(rcy), cw, float(CHOICE_ROW_H)))
+
+        return {
+            "left": left,
+            "right": right,
+            "bottom": bottom,
+            "base_dialog_cx": base_dialog_cx,
+            "dialog_box_w": dialog_box_w,
+            "panel_cx": panel_cx,
+            "panel_cy": panel_cy,
+            "panel_w": panel_w,
+            "panel_h": panel_h,
+            "panel_left": panel_left,
+            "panel_right": panel_right,
+            "panel_top": panel_top,
+            "panel_bottom": panel_bottom,
+            "top_pad": top_pad,
+            "choice_rects": choice_rects,
+        }
+
+    def _draw_character_dialogue(self, speaker: str, display_text: str, full_text: str, tag_color: tuple, portrait, side: str, aspect_correction: float):
+        """Render unified rounded dark-navy dialogue box with top-left capsule speaker pill and integrated choices."""
+        has_portrait = portrait is not None
+        layout = self._compute_character_layout(full_text, has_portrait, side)
+
+        base_dialog_cx = layout["base_dialog_cx"]
+        dialog_box_w = layout["dialog_box_w"]
+        panel_cx = layout["panel_cx"]
+        panel_cy = layout["panel_cy"]
+        panel_w = layout["panel_w"]
+        panel_h = layout["panel_h"]
+        panel_left = layout["panel_left"]
+        panel_right = layout["panel_right"]
+        panel_top = layout["panel_top"]
+        panel_bottom = layout["panel_bottom"]
+        self._choice_rects = layout["choice_rects"]
+
+        pill_rgb = _pastel_pill_color(tag_color)
+
+        # 1. Character Portrait Card (sleek matching rounded dark-navy card aligned to panel bottom)
         if has_portrait:
+            tex_aspect = portrait.width / max(1, portrait.height)
             if side == "right":
-                port_x = int(base_dialog_cx + dialog_box_w / 2 - 75)
-                port_y = int(base_dialog_cy + 55)
-                tex_aspect = portrait.width / max(1, portrait.height)
-                port_h = 226
-                port_w = int(min(160, port_h * tex_aspect * aspect_correction))
+                port_h = 216
+                port_w = int(min(148, port_h * tex_aspect * aspect_correction))
+                port_x = int(panel_right + 14 + port_w // 2)
             else:
-                port_x = int(base_dialog_cx - dialog_box_w / 2 + 75)
-                port_y = int(base_dialog_cy + 45)
-                tex_aspect = portrait.width / max(1, portrait.height)
-                port_h = 205
-                port_w = int(min(145, port_h * tex_aspect * aspect_correction))
+                port_h = 204
+                port_w = int(min(142, port_h * tex_aspect * aspect_correction))
+                port_x = int(panel_left - 14 - port_w // 2)
+            port_y = int(panel_bottom + port_h // 2)
 
-            # Backdrop behind portrait
-            arcade.draw_rect_filled(arcade.XYWH(port_x, port_y - 2, port_w + 6, port_h + 6), (5, 4, 8, 160))
-            arcade.draw_rect_filled(arcade.XYWH(port_x, port_y, port_w, port_h), (18, 14, 22, 220))
-            # Portrait Texture
-            arcade.draw_texture_rect(portrait, arcade.XYWH(port_x, port_y, port_w, port_h))
-            # Elegant outer rim
-            arcade.draw_rect_outline(arcade.XYWH(port_x, port_y, port_w + 2, port_h + 2), (tag_color[0], tag_color[1], tag_color[2], 220), 2.0)
+            # Soft drop shadow + rounded dark-navy portrait chassis
+            draw_rounded_rect_filled(port_x, port_y - 3, port_w + 8, port_h + 8, 16, (4, 6, 12, 130))
+            draw_rounded_rect_filled(port_x, port_y, port_w + 4, port_h + 4, 14, (11, 17, 30, 232))
+            arcade.draw_texture_rect(portrait, arcade.XYWH(port_x, port_y, port_w - 6, port_h - 6))
+            draw_rounded_rect_outline(port_x, port_y, port_w + 4, port_h + 4, 14, (56, 78, 114, 195), 1.5)
 
-        # 3. Layered Glassmorphic Chassis
-        arcade.draw_rect_filled(arcade.XYWH(panel_cx, panel_cy - 3, panel_w + 8, panel_h + 8), (4, 3, 7, 130))
-        arcade.draw_rect_filled(arcade.XYWH(panel_cx, panel_cy, panel_w, panel_h), (14, 12, 18, 245))
+        # 2. Main Rounded Dark-Navy Dialogue Chassis (matching reference aesthetic)
+        draw_rounded_rect_filled(panel_cx, panel_cy - 3, panel_w + 8, panel_h + 8, DIALOG_RADIUS + 2, (4, 6, 12, 135))
+        draw_rounded_rect_filled(panel_cx, panel_cy, panel_w, panel_h, DIALOG_RADIUS, (11, 17, 30, 238))
+        draw_rounded_rect_outline(panel_cx, panel_cy, panel_w, panel_h, DIALOG_RADIUS, (48, 68, 102, 178), 1.5)
 
-        # Specular sheen
-        sheen_y = panel_top - 1
-        arcade.draw_line(panel_left + 6, sheen_y, panel_right - 6, sheen_y, (255, 255, 255, 42), 1.5)
+        # Subtle inner top sheen
+        arcade.draw_line(
+            panel_left + DIALOG_RADIUS, panel_top - 1,
+            panel_right - DIALOG_RADIUS, panel_top - 1,
+            (180, 210, 255, 24), 1.0
+        )
 
-        # Border & inner hairline
-        arcade.draw_rect_outline(arcade.XYWH(panel_cx, panel_cy, panel_w, panel_h), (tag_color[0], tag_color[1], tag_color[2], 215), 2.0)
-        arcade.draw_rect_outline(arcade.XYWH(panel_cx, panel_cy, panel_w - 6, panel_h - 6), (255, 255, 255, 22), 1.0)
+        # 3. Top-Left Overlapping Capsule Speaker Pill Badge
+        display_speaker = speaker.strip() if speaker and speaker.strip() else "Speaker"
+        self._measure_text_obj.font_size = FONT_SIZE_SPEAKER
+        self._measure_text_obj.text = display_speaker
+        badge_w = max(108, int(self._measure_text_obj.content_width + 40))
+        badge_h = 32
+        badge_x = int(panel_left + 26 + badge_w // 2)
+        badge_y = int(panel_top + 1)
 
-        # Corner HUD Accents
-        corner_sz = 9
-        for dx, dy in ((-1, -1), (-1, 1), (1, -1), (1, 1)):
-            cx = panel_cx + dx * (panel_w // 2 - 3)
-            cy = panel_cy + dy * (panel_h // 2 - 3)
-            arcade.draw_line(cx, cy, cx - dx * corner_sz, cy, (tag_color[0], tag_color[1], tag_color[2], 230), 2.0)
-            arcade.draw_line(cx, cy, cx, cy - dy * corner_sz, (tag_color[0], tag_color[1], tag_color[2], 230), 2.0)
+        # Pill subtle shadow + solid bright pastel fill + dark bold speaker text
+        draw_rounded_rect_filled(badge_x, badge_y - 2, badge_w + 4, badge_h + 4, badge_h * 0.5 + 1, (4, 6, 12, 110))
+        draw_rounded_rect_filled(badge_x, badge_y, badge_w, badge_h, badge_h * 0.5, (*pill_rgb, 255))
 
-        # 4. Speaker Nameplate
-        badge_w = max(136, int(len(speaker) * 10 + 36))
-        badge_h = 30
-        if has_portrait and side == "right":
-            badge_x = int(panel_right - badge_w // 2 - 24)
-        else:
-            badge_x = int(panel_left + badge_w // 2 + 24)
-        badge_y = int(panel_top + badge_h // 2 - 2)
-
-        arcade.draw_rect_filled(arcade.XYWH(badge_x, badge_y, badge_w, badge_h), (20, 16, 26, 252))
-        arcade.draw_rect_outline(arcade.XYWH(badge_x, badge_y, badge_w, badge_h), (tag_color[0], tag_color[1], tag_color[2], 240), 1.5)
-
-        gem_x = int(badge_x - badge_w // 2 + 14)
-        arcade.draw_circle_filled(gem_x, badge_y, 3.5, (tag_color[0], tag_color[1], tag_color[2], 255))
-
-        self._speaker_text_obj.text = speaker.upper()
-        self._speaker_text_obj.x = badge_x + 5
+        self._speaker_text_obj.text = display_speaker
+        self._speaker_text_obj.x = badge_x
         self._speaker_text_obj.y = badge_y
-        self._speaker_text_obj.color = (255, 252, 246, 255)
+        self._speaker_text_obj.color = (12, 18, 32, 255)
         self._speaker_text_obj.draw()
 
-        # 5. Dialogue Body Text
-        text_x = int(panel_left + 36)
-        text_y = int(panel_top - 26)
-        text_w = int(panel_w - 72)
+        # 4. Dialogue Body Text (upper section of unified rounded panel)
+        text_x = int(panel_left + 32)
+        text_y = int(panel_top - layout["top_pad"])
+        text_w = int(panel_w - 64)
 
         self._shadow_text_obj.width = text_w
         self._shadow_text_obj.text = display_text
@@ -547,23 +807,64 @@ class DialogueBox:
         self._body_text_obj.text = display_text
         self._body_text_obj.x = text_x
         self._body_text_obj.y = text_y
-        self._body_text_obj.color = (COLOR_TEXT_WHITE[0], COLOR_TEXT_WHITE[1], COLOR_TEXT_WHITE[2], 255)
+        self._body_text_obj.color = (242, 246, 255, 255)
 
         self._shadow_text_obj.draw()
         self._body_text_obj.draw()
 
-        # 6. Breathing Continue Indicator
-        if self.text_progress >= len(full_text):
+        # 5. Integrated Stacked Choice Buttons OR Breathing Continue Indicator
+        if self.choices:
+            # Subtle top-right hint (mirrors the visual balance of the reference layout)
+            if self.choice_hint:
+                self._choice_hint_obj.text = self.choice_hint
+                self._choice_hint_obj.x = panel_right - 32
+                self._choice_hint_obj.y = panel_top - 16
+                self._choice_hint_obj.color = (138, 162, 198, 190)
+                self._choice_hint_obj.draw()
+
+            self._ensure_choice_text_objs(len(self.choices))
+            for idx, (label, rect) in enumerate(zip(self.choices, self._choice_rects)):
+                rcx, rcy, rw, rh = rect
+                is_hovered = (self.choice_hovered == idx)
+
+                row_bg = (32, 48, 76, 246) if is_hovered else (20, 30, 48, 228)
+                row_border = (*pill_rgb, 235) if is_hovered else (56, 76, 110, 165)
+                row_bw = 1.8 if is_hovered else 1.2
+
+                draw_rounded_rect_filled(rcx, rcy, rw, rh, CHOICE_RADIUS, row_bg)
+                draw_rounded_rect_outline(rcx, rcy, rw, rh, CHOICE_RADIUS, row_border, row_bw)
+
+                # Subtle glowing left accent bar on hover
+                if is_hovered:
+                    accent_x = rcx - rw * 0.5 + 8
+                    draw_rounded_rect_filled(accent_x, rcy, 4, rh - 16, 2, (*pill_rgb, 245))
+
+                # Left-aligned choice text
+                txt_obj = self._choice_text_objs[idx]
+                txt_obj.text = label
+                txt_obj.x = int(rcx - rw * 0.5 + (22 if is_hovered else 18))
+                txt_obj.y = int(rcy)
+                txt_obj.color = (255, 255, 255, 255) if is_hovered else (228, 236, 248, 255)
+                txt_obj.draw()
+
+                # Subtle right-aligned key shortcut badge
+                key_obj = self._choice_key_objs[idx]
+                key_obj.text = f"[{idx + 1}]"
+                key_obj.x = int(rcx + rw * 0.5 - 16)
+                key_obj.y = int(rcy)
+                key_obj.color = (*pill_rgb, 240) if is_hovered else (126, 148, 184, 155)
+                key_obj.draw()
+        elif self.text_progress >= len(full_text):
             pulse = math.sin(self.blink_timer * 4.5)
-            alpha = int(185 + 70 * pulse)
+            alpha = int(175 + 70 * pulse)
             shift_x = int(pulse * 3)
 
-            hint_x = int(panel_right - 32 + shift_x)
+            hint_x = int(panel_right - 30 + shift_x)
             hint_y = int(panel_bottom + 20)
 
             self._prompt_text_obj.x = hint_x
             self._prompt_text_obj.y = hint_y
-            self._prompt_text_obj.color = (tag_color[0], tag_color[1], tag_color[2], alpha)
+            self._prompt_text_obj.color = (*pill_rgb, alpha)
             self._prompt_text_obj.draw()
 
 

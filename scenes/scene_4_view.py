@@ -175,9 +175,25 @@ class Scene4View(BaseGameView):
         self.dialogue.start_dialogue(script, on_complete=self._on_part2_finished)
 
     def _on_part2_finished(self):
-        """Trigger branching psychological response (Interaction B)."""
+        """Trigger branching psychological response (Interaction B) inside the unified DialogueBox."""
         self.phase = PHASE_CHOICE_BRANCH
         self.choice_hovered = None
+        # Keep the Investigator's final statement visible inside the unified choice-dialogue panel
+        self.dialogue.start_dialogue([
+            (
+                "Investigator",
+                "\"Manslaughter charges are filed. Civil restitution will liquidate everything you own.\"",
+                (235, 140, 130),
+            )
+        ])
+        self.dialogue.show_choices(
+            [
+                "Plead Ignorance — \"The box looked genuine! I had no idea someone disguised poison!\"",
+                "Face the Blame — \"It was my obsession... I wanted that flavor so badly that I gambled.\"",
+            ],
+            on_select=self._choose_branch,
+            hint="SELECT RESPONSE · [1-2 / A-B]",
+        )
 
     def _choose_branch(self, branch_idx: int):
         """Handle player's dialogue choice."""
@@ -364,17 +380,13 @@ class Scene4View(BaseGameView):
             self.camera.zoom = 1.0
             self.camera.position = (SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2)
 
-        # 5. Cinematic Dialogue Box (When active and not in modal interactions)
-        if self.dialogue.active and self.phase not in (PHASE_MICROSCOPE_FOCUS, PHASE_CHOICE_BRANCH, PHASE_SIGN_DOCUMENT):
+        # 5. Unified Cinematic Dialogue & Integrated Choice Box (active during dialogue and choice branch)
+        if self.dialogue.active and self.phase not in (PHASE_MICROSCOPE_FOCUS, PHASE_SIGN_DOCUMENT):
             self.dialogue.draw(corr)
 
         # 6. Interaction C: Microscope Focus Viewer
         if self.phase == PHASE_MICROSCOPE_FOCUS:
             self._draw_microscope_modal(corr)
-
-        # 7. Interaction B: Interrogation Choice Branch
-        elif self.phase == PHASE_CHOICE_BRANCH:
-            self._draw_choice_modal(corr)
 
         # 8. Interaction A: Notice of Liquidation Signing
         elif self.phase == PHASE_SIGN_DOCUMENT:
@@ -602,36 +614,6 @@ class Scene4View(BaseGameView):
                     arcade.draw_line(bx, by, lx, ly, (90, 200, 255, int(line_alpha * 0.85)), 1.5)
                     arcade.draw_line(bx, by, rx_b, ry_b, (90, 200, 255, int(line_alpha * 0.85)), 1.5)
 
-    # ---------------------------------------------------------------- Interaction B: Choice Branch
-    def _draw_choice_modal(self, corr: float):
-        """Draw high-tension branching response choices."""
-        cx = SCREEN_WIDTH / 2
-        cy = 145
-        bw = 540 * corr
-        bh = 54
-
-        # Prompt Header
-        arcade.draw_rect_filled(arcade.XYWH(cx, cy + 62, 420 * corr, 28), (14, 18, 26, 235))
-        arcade.draw_text("SELECT YOUR RESPONSE TO THE INVESTIGATOR", cx, cy + 56, COLOR_GOLD, 11, anchor_x="center", bold=True)
-
-        # Choice 0: Plead Ignorance
-        c0_y = cy + 26
-        bg0 = (42, 28, 22) if self.choice_hovered != 0 else (75, 42, 28)
-        border0 = (255, 180, 80) if self.choice_hovered != 0 else (255, 235, 140)
-        arcade.draw_rect_filled(arcade.XYWH(cx, c0_y, bw, bh), bg0)
-        arcade.draw_rect_outline(arcade.XYWH(cx, c0_y, bw, bh), border0, 2.0)
-        arcade.draw_text("[ A: Plead Ignorance ]", cx - bw / 2 + 18, c0_y + 8, (255, 215, 100), 12, bold=True)
-        arcade.draw_text("\"The box looked genuine! I had no idea someone disguised poison!\"", cx - bw / 2 + 18, c0_y - 12, (255, 255, 255), 11, bold=True)
-
-        # Choice 1: Face the Blame
-        c1_y = cy - 38
-        bg1 = (36, 18, 24) if self.choice_hovered != 1 else (68, 28, 38)
-        border1 = (255, 90, 85) if self.choice_hovered != 1 else (255, 160, 150)
-        arcade.draw_rect_filled(arcade.XYWH(cx, c1_y, bw, bh), bg1)
-        arcade.draw_rect_outline(arcade.XYWH(cx, c1_y, bw, bh), border1, 2.0)
-        arcade.draw_text("[ B: Face the Blame ]", cx - bw / 2 + 18, c1_y + 8, (255, 130, 120), 12, bold=True)
-        arcade.draw_text("\"It was my obsession... I wanted that flavor so badly that I gambled.\"", cx - bw / 2 + 18, c1_y - 12, (255, 255, 255), 11, bold=True)
-
     # ---------------------------------------------------------------- Interaction A: Document Signing
     def _draw_document_signing_modal(self, corr: float):
         """Draw interactive Judicial Liquidation Notice with draggable signature and heavy court seal."""
@@ -779,19 +761,10 @@ class Scene4View(BaseGameView):
                 new_focus = (vx - (slider_x - slider_w / 2)) / slider_w
                 self.microscope_focus = max(0.0, min(1.0, new_focus))
 
-        # Choice Hover Handlers
+        # Choice Hover Handlers (delegated to unified DialogueBox)
         elif self.phase == PHASE_CHOICE_BRANCH:
-            cx = SCREEN_WIDTH / 2
-            bw = 540 * corr
-            if abs(vx - cx) <= bw / 2:
-                if abs(vy - 171) <= 27:
-                    self.choice_hovered = 0
-                elif abs(vy - 107) <= 27:
-                    self.choice_hovered = 1
-                else:
-                    self.choice_hovered = None
-            else:
-                self.choice_hovered = None
+            self.dialogue.handle_mouse_motion(vx, vy)
+            self.choice_hovered = self.dialogue.choice_hovered
 
         # Document Signing Hover Handlers
         elif self.phase == PHASE_SIGN_DOCUMENT:
@@ -845,13 +818,7 @@ class Scene4View(BaseGameView):
                 return
 
         elif self.phase == PHASE_CHOICE_BRANCH:
-            cx = SCREEN_WIDTH / 2
-            bw = 540 * corr
-            if abs(vx - cx) <= bw / 2:
-                if abs(vy - 171) <= 27:
-                    self._choose_branch(0)
-                elif abs(vy - 107) <= 27:
-                    self._choose_branch(1)
+            self.dialogue.handle_mouse_press(vx, vy)
             return
 
         elif self.phase == PHASE_SIGN_DOCUMENT:
@@ -934,10 +901,8 @@ class Scene4View(BaseGameView):
             return
 
         if self.phase == PHASE_CHOICE_BRANCH:
-            if key in (arcade.key.KEY_1, arcade.key.A):
-                self._choose_branch(0)
-            elif key in (arcade.key.KEY_2, arcade.key.B):
-                self._choose_branch(1)
+            self.dialogue.handle_key_press(key)
+            self.choice_hovered = self.dialogue.choice_hovered
             return
 
         if self.phase == PHASE_SIGN_DOCUMENT:
