@@ -123,31 +123,11 @@ class Scene3View(BaseGameView):
         """Construct S03 narrative sequence in authentic English."""
         script = [
             (
-                "Incident Record · S03",
-                "Morning prep rush. The outer warning label is torn away.",
-                (235, 110, 95)
-            ),
-            (
-                "Kitchen Staff",
-                "The unlabelled powder is emptied into the kitchen seasoning container.",
-                (220, 180, 130)
-            ),
-            (
-                "Dining Hall",
-                "The dish is served. Moments later, a guest collapses in sudden agony.",
-                (245, 75, 65)
-            ),
-            (
                 "Chef",
-                "\"I labelled it... I told them not to touch it...\"",
+                "\"I labelled it. I said not to use it...\"",
                 (225, 195, 145),
                 self.chef_portrait,
                 "left"
-            ),
-            (
-                "Evidence & Closure",
-                "Only a torn corner of the yellow warning label remains on the shelf.",
-                (205, 190, 170)
             ),
         ]
         self.dialogue.start_dialogue(script, on_complete=self._on_dialogue_finished)
@@ -327,7 +307,7 @@ class Scene3View(BaseGameView):
             if key in (arcade.key.SPACE, arcade.key.ENTER, arcade.key.E):
                 if self.revealed_panels < 5:
                     self.trigger_panel_reveal(self.revealed_panels + 1)
-                    self.montage_timer = self.revealed_panels * 1.5
+                    self.montage_timer = (self.revealed_panels - 1) * 1.5
                 else:
                     self.dialogue_started = True
                     self._setup_incident_dialogue()
@@ -353,7 +333,7 @@ class Scene3View(BaseGameView):
         if not self.dialogue_started:
             if self.revealed_panels < 5:
                 self.trigger_panel_reveal(self.revealed_panels + 1)
-                self.montage_timer = self.revealed_panels * 1.5
+                self.montage_timer = (self.revealed_panels - 1) * 1.5
             else:
                 self.dialogue_started = True
                 self._setup_incident_dialogue()

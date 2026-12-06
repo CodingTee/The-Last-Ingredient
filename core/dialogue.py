@@ -210,6 +210,7 @@ class DialogueBox:
         self.choice_callback = None
         self.choice_hovered: int | None = None
         self.choice_hint: str = "CHOOSE RESPONSE"
+        self.choice_reveal_timer: float = 0.0
         self._choice_rects: list[tuple[float, float, float, float]] = []
 
         # Cached text objects for character mode
@@ -287,7 +288,8 @@ class DialogueBox:
             self._measure_text_obj = arcade.Text(
                 "", 0, 0,
                 font_name=FONT_FAMILY,
-                font_size=FONT_SIZE_BODY
+                font_size=FONT_SIZE_BODY,
+                bold=True
             )
 
             # Cinematic subtitle objects (Scene 19 style)
@@ -306,8 +308,11 @@ class DialogueBox:
                 font_name=FONT_FAMILY,
                 font_size=FONT_SIZE_CINEMATIC,
                 bold=True,
+                multiline=True,
+                width=1080,
+                align="center",
                 anchor_x="center",
-                anchor_y="center"
+                anchor_y="top"
             )
             self._cine_shadow_obj = arcade.Text(
                 "", 0, 0,
@@ -315,8 +320,11 @@ class DialogueBox:
                 font_name=FONT_FAMILY,
                 font_size=FONT_SIZE_CINEMATIC,
                 bold=True,
+                multiline=True,
+                width=1080,
+                align="center",
                 anchor_x="center",
-                anchor_y="center"
+                anchor_y="top"
             )
             self._cine_prompt_obj = arcade.Text(
                 "[ SPACE / ENTER / CLICK to continue ]", 0, 0,
@@ -355,14 +363,31 @@ class DialogueBox:
                 )
             )
 
-    def show_choices(self, choices: list[str], on_select, hint: str = "CHOOSE RESPONSE"):
-        """Display integrated choice buttons directly inside the current rounded dialogue box."""
+    def _is_typing_done(self) -> bool:
+        if not self.active or self.current_idx >= len(self._wrapped_lines):
+            return True
+        return self.text_progress >= len(self._wrapped_lines[self.current_idx])
+
+    def _choice_row_alpha(self, idx: int) -> float:
+        """Compute smooth ease-out alpha [0..1] for choice row `idx` with 0.08s stagger."""
+        if not self._is_typing_done():
+            return 0.0
+        stagger = idx * 0.08
+        fade_dur = 0.22
+        raw = max(0.0, min(1.0, (self.choice_reveal_timer - stagger) / fade_dur))
+        return 1.0 - (1.0 - raw) * (1.0 - raw)
+
+    def show_choices(self, choices: list[str], on_select, hint: str = "CHOOSE RESPONSE", keep_typing: bool = False):
+        """Display integrated choice buttons directly inside the current rounded dialogue box.
+        When keep_typing=True, the panel opens immediately at its final height (zero jump/stutter);
+        once the speaker finishes typing, choice rows stagger in smoothly (0.08s apart)."""
         self._ensure_choice_text_objs(len(choices))
         self.choices = list(choices)
         self.choice_callback = on_select
         self.choice_hovered = None
         self.choice_hint = hint
-        if self.active and self.current_idx < len(self._wrapped_lines):
+        self.choice_reveal_timer = 0.0 if keep_typing else 10.0
+        if not keep_typing and self.active and self.current_idx < len(self._wrapped_lines):
             self.text_progress = len(self._wrapped_lines[self.current_idx])
         self._refresh_choice_rects()
 
@@ -371,6 +396,7 @@ class DialogueBox:
         self.choices = []
         self.choice_callback = None
         self.choice_hovered = None
+        self.choice_reveal_timer = 0.0
         self._choice_rects = []
 
     def _refresh_choice_rects(self):
@@ -415,17 +441,30 @@ class DialogueBox:
             cb(idx)
         return True
 
+    def _choices_interactive(self) -> bool:
+        """Choices become clickable/selectable only after typing ends and rows have started revealing."""
+        return self._is_typing_done() and self.choice_reveal_timer >= 0.14
+
     def handle_mouse_motion(self, vx: float, vy: float) -> bool:
         """Update hovered choice state. Returns True if choices are active."""
         if not self.choices:
             return False
+        if not self._choices_interactive():
+            self.choice_hovered = None
+            return True
         self.choice_hovered = self.choice_at(vx, vy)
         return True
 
     def handle_mouse_press(self, vx: float, vy: float) -> bool:
-        """Handle mouse click on integrated choices. Returns True if choices are active."""
+        """Handle mouse click on integrated choices. If speaker is still typing, finish typing first."""
         if not self.choices:
             return False
+        if not self._is_typing_done():
+            self.text_progress = len(self._wrapped_lines[self.current_idx])
+            self.audio.play("click", volume_scale=0.3)
+            return True
+        if not self._choices_interactive():
+            return True
         hit = self.choice_at(vx, vy)
         if hit is not None:
             self.select_choice(hit)
@@ -435,6 +474,13 @@ class DialogueBox:
         """Handle keyboard selection (1-9, A/B, Up/Down, Enter/Space) for integrated choices."""
         if not self.choices:
             return False
+        if not self._is_typing_done():
+            if key in (arcade.key.ENTER, arcade.key.SPACE, arcade.key.E):
+                self.text_progress = len(self._wrapped_lines[self.current_idx])
+                self.audio.play("click", volume_scale=0.3)
+            return True
+        if not self._choices_interactive():
+            return True
         n = len(self.choices)
         num_keys = (
             (arcade.key.KEY_1, arcade.key.NUM_1),
@@ -467,11 +513,22 @@ class DialogueBox:
             return True
         return True
 
-    def _precompute_smart_wrap(self, text: str, max_width: float) -> str:
-        """Pre-compute stable line breaks with orphan/widow word prevention."""
+    def _precompute_smart_wrap(
+        self,
+        text: str,
+        max_width: float,
+        font_size: float = FONT_SIZE_BODY,
+        balance_center: bool = False,
+    ) -> str:
+        """Pre-compute stable line breaks with orphan/widow word prevention and balanced centered lines."""
         self._ensure_text_objects()
         paragraphs = text.split("\n")
         all_wrapped_paragraphs = []
+
+        def measure(s: str) -> float:
+            self._measure_text_obj.font_size = font_size
+            self._measure_text_obj.text = s
+            return float(self._measure_text_obj.content_width)
 
         for p in paragraphs:
             raw_words = p.split(" ")
@@ -485,9 +542,7 @@ class DialogueBox:
 
             for word in words:
                 test_line = " ".join(curr_line + [word])
-                self._measure_text_obj.font_size = FONT_SIZE_BODY
-                self._measure_text_obj.text = test_line
-                if self._measure_text_obj.content_width <= max_width or not curr_line:
+                if measure(test_line) <= max_width or not curr_line:
                     curr_line.append(word)
                 else:
                     lines.append(" ".join(curr_line))
@@ -496,7 +551,30 @@ class DialogueBox:
             if curr_line:
                 lines.append(" ".join(curr_line))
 
-            if len(lines) > 1 and len(lines[-1].split(" ")) == 1:
+            # For centered cinematic subtitles that auto-wrap into 2 lines, balance both lines
+            # and prefer breaking after sentence/clause punctuation rather than leaving a short stub.
+            if balance_center and len(lines) == 2 and len(words) >= 4:
+                best_split = None
+                best_score = float("inf")
+                for k in range(1, len(words)):
+                    left_s = " ".join(words[:k])
+                    right_s = " ".join(words[k:])
+                    lw = measure(left_s)
+                    rw = measure(right_s)
+                    if lw <= max_width and rw <= max_width:
+                        diff = abs(lw - rw)
+                        balanced = min(lw, rw) >= max(lw, rw) * 0.5
+                        # Prefer breaking cleanly at sentence/clause boundaries when both lines remain balanced
+                        if balanced and words[k - 1].endswith((".", "!", "?", ";", "—")):
+                            diff = max(0.0, diff - 260.0)
+                        elif balanced and words[k - 1].endswith((",", ":")):
+                            diff = max(0.0, diff - 120.0)
+                        if diff < best_score:
+                            best_score = diff
+                            best_split = (left_s, right_s)
+                if best_split is not None:
+                    lines = [best_split[0], best_split[1]]
+            elif len(lines) > 1 and len(lines[-1].split(" ")) == 1:
                 prev_words = lines[-2].split(" ")
                 if len(prev_words) >= 3:
                     carried_word = prev_words.pop()
@@ -524,13 +602,20 @@ class DialogueBox:
             raw_text = line[1]
             is_narrator = self.is_narration_speaker(speaker)
 
-            # In narrator mode, use wider screen width; in character mode, leave room for portraits
+            # In narrator mode, use generous centered margins; in character mode, leave room for portraits
             if is_narrator:
-                max_w = 1140
+                max_w = 1040
+                wrap_font_size = FONT_SIZE_CINEMATIC
             else:
                 max_w = DIALOG_W - 156 - 68
+                wrap_font_size = FONT_SIZE_BODY
 
-            wrapped = self._precompute_smart_wrap(raw_text, max_w)
+            wrapped = self._precompute_smart_wrap(
+                raw_text,
+                max_w,
+                font_size=wrap_font_size,
+                balance_center=is_narrator,
+            )
             self._wrapped_lines.append(wrapped)
 
         self.current_idx = 0
@@ -574,6 +659,8 @@ class DialogueBox:
             new_chars = int(self.type_timer * self.type_speed)
             if new_chars > self.text_progress:
                 self.text_progress = min(len(current_text), new_chars)
+        elif self.choices:
+            self.choice_reveal_timer += dt
 
     def draw(self, aspect_correction: float = 1.0):
         if not self.active or self.current_idx >= len(self._wrapped_lines):
@@ -621,7 +708,9 @@ class DialogueBox:
         """Render Scene 19 style full-width cinematic letterbox subtitle bar harmonized with dark-navy theme."""
         left, right, bottom, top = get_current_viewport_rect()
         screen_w = right - left
-        bar_h = 136
+        num_lines = max(1, full_text.count("\n") + 1)
+        line_h = 28
+        bar_h = max(136, 94 + num_lines * line_h)
         cx = left + screen_w / 2
         cy = bottom + bar_h / 2
 
@@ -639,22 +728,30 @@ class DialogueBox:
         if not tag_text.startswith("❖"):
             tag_text = f"❖   {tag_text}   ❖"
 
+        tag_y = bottom + bar_h - 24
         self._cine_tag_obj.text = tag_text
         self._cine_tag_obj.x = cx
-        self._cine_tag_obj.y = bottom + bar_h - 26
+        self._cine_tag_obj.y = tag_y
         self._cine_tag_obj.color = (tag_color[0], tag_color[1], tag_color[2], 255)
         self._cine_tag_obj.draw()
 
-        # 3. Subtitle Body (Centered with drop shadow)
-        body_y = bottom + bar_h / 2 - 2
+        # 3. Subtitle Body (Centered multiline with stable vertical alignment & drop shadow)
+        body_w = max(320, int(min(1080.0, screen_w - 120.0)))
+        prompt_y = bottom + 22
+        mid_y = (tag_y - 12 + prompt_y + 12) * 0.5
+        text_block_h = num_lines * line_h
+        body_top_y = int(mid_y + text_block_h * 0.5)
+
+        self._cine_shadow_obj.width = body_w
         self._cine_shadow_obj.text = display_text
         self._cine_shadow_obj.x = cx + 1
-        self._cine_shadow_obj.y = body_y - 2
+        self._cine_shadow_obj.y = body_top_y - 2
         self._cine_shadow_obj.draw()
 
+        self._cine_body_obj.width = body_w
         self._cine_body_obj.text = display_text
         self._cine_body_obj.x = cx
-        self._cine_body_obj.y = body_y
+        self._cine_body_obj.y = body_top_y
         self._cine_body_obj.draw()
 
         # 4. Breathing Continue Prompt (Centered bottom)
@@ -663,7 +760,7 @@ class DialogueBox:
             alpha = int(170 + 75 * pulse)
             self._cine_prompt_obj.color = (205, 215, 232, alpha)
             self._cine_prompt_obj.x = cx
-            self._cine_prompt_obj.y = bottom + 22
+            self._cine_prompt_obj.y = prompt_y
             self._cine_prompt_obj.draw()
 
     def _compute_character_layout(self, full_text: str, has_portrait: bool, side: str) -> dict:
@@ -689,7 +786,7 @@ class DialogueBox:
             choices_total_h = int(n * CHOICE_ROW_H + max(0, n - 1) * CHOICE_ROW_GAP)
             panel_h = max(DIALOG_H, top_pad + text_block_h + mid_gap + choices_total_h + bot_pad)
         else:
-            panel_h = int(DIALOG_H)
+            panel_h = max(int(DIALOG_H), top_pad + text_block_h + 36)
 
         panel_bottom = int(bottom + DIALOG_BOTTOM_MARGIN)
         panel_top = panel_bottom + panel_h
@@ -814,21 +911,27 @@ class DialogueBox:
 
         # 5. Integrated Stacked Choice Buttons OR Breathing Continue Indicator
         if self.choices:
-            # Subtle top-right hint (mirrors the visual balance of the reference layout)
-            if self.choice_hint:
+            # Subtle top-right hint fades in right as the first choice starts revealing
+            hint_alpha = self._choice_row_alpha(0)
+            if self.choice_hint and hint_alpha > 0.02:
                 self._choice_hint_obj.text = self.choice_hint
                 self._choice_hint_obj.x = panel_right - 32
                 self._choice_hint_obj.y = panel_top - 16
-                self._choice_hint_obj.color = (138, 162, 198, 190)
+                self._choice_hint_obj.color = (138, 162, 198, int(190 * hint_alpha))
                 self._choice_hint_obj.draw()
 
             self._ensure_choice_text_objs(len(self.choices))
             for idx, (label, rect) in enumerate(zip(self.choices, self._choice_rects)):
-                rcx, rcy, rw, rh = rect
+                cf = self._choice_row_alpha(idx)
+                if cf <= 0.02:
+                    continue
+                rcx, base_rcy, rw, rh = rect
+                # Subtle upward float (6px -> 0px) as each row eases in
+                rcy = base_rcy - 6.0 * (1.0 - cf)
                 is_hovered = (self.choice_hovered == idx)
 
-                row_bg = (32, 48, 76, 246) if is_hovered else (20, 30, 48, 228)
-                row_border = (*pill_rgb, 235) if is_hovered else (56, 76, 110, 165)
+                row_bg = (32, 48, 76, int(246 * cf)) if is_hovered else (20, 30, 48, int(228 * cf))
+                row_border = (*pill_rgb, int(235 * cf)) if is_hovered else (56, 76, 110, int(165 * cf))
                 row_bw = 1.8 if is_hovered else 1.2
 
                 draw_rounded_rect_filled(rcx, rcy, rw, rh, CHOICE_RADIUS, row_bg)
@@ -837,14 +940,14 @@ class DialogueBox:
                 # Subtle glowing left accent bar on hover
                 if is_hovered:
                     accent_x = rcx - rw * 0.5 + 8
-                    draw_rounded_rect_filled(accent_x, rcy, 4, rh - 16, 2, (*pill_rgb, 245))
+                    draw_rounded_rect_filled(accent_x, rcy, 4, rh - 16, 2, (*pill_rgb, int(245 * cf)))
 
                 # Left-aligned choice text
                 txt_obj = self._choice_text_objs[idx]
                 txt_obj.text = label
                 txt_obj.x = int(rcx - rw * 0.5 + (22 if is_hovered else 18))
                 txt_obj.y = int(rcy)
-                txt_obj.color = (255, 255, 255, 255) if is_hovered else (228, 236, 248, 255)
+                txt_obj.color = (255, 255, 255, int(255 * cf)) if is_hovered else (228, 236, 248, int(255 * cf))
                 txt_obj.draw()
 
                 # Subtle right-aligned key shortcut badge
@@ -852,7 +955,7 @@ class DialogueBox:
                 key_obj.text = f"[{idx + 1}]"
                 key_obj.x = int(rcx + rw * 0.5 - 16)
                 key_obj.y = int(rcy)
-                key_obj.color = (*pill_rgb, 240) if is_hovered else (126, 148, 184, 155)
+                key_obj.color = (*pill_rgb, int(240 * cf)) if is_hovered else (126, 148, 184, int(155 * cf))
                 key_obj.draw()
         elif self.text_progress >= len(full_text):
             pulse = math.sin(self.blink_timer * 4.5)

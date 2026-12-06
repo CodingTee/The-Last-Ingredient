@@ -82,25 +82,25 @@ CHARACTERS = {
     "modern": {
         "id": "modern",
         "name": "Modern Chef",
-        "era": "Act I: Modern Era Â· The Fall & Midnight Soup",
+        "era": "Act I: Modern Era · The Fall & Midnight Soup",
         "theme_color": (210, 175, 120),
     },
     "savage": {
         "id": "savage",
         "name": "Prehistoric Hunter",
-        "era": "Act II: Prehistory Â· The Whistle That Never Sounded",
+        "era": "Act II: Prehistory · The Whistle That Never Sounded",
         "theme_color": (230, 140, 80),
     },
     "chef": {
         "id": "chef",
         "name": "Royal Cook",
-        "era": "Act III: Royal Court Â· Something to Pass On",
+        "era": "Act III: Royal Court · Something to Pass On",
         "theme_color": (220, 190, 140),
     },
     "astronaut": {
         "id": "astronaut",
         "name": "Future Researcher",
-        "era": "Act IV: Future Era Â· The Quantum Laboratory",
+        "era": "Act IV: Future Era · The Quantum Laboratory",
         "theme_color": (100, 210, 255),
     },
 }

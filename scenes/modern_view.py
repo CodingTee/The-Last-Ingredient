@@ -116,6 +116,7 @@ class ModernKitchenView(BaseGameView):
 
         # Protagonist poses (all 1024x1536, identical frame alignment)
         self.chef_normal = arcade.load_texture(str(SCENE_1_DIR / "Modern Chief.png"))
+        self.chef_eating = arcade.load_texture(str(SCENE_1_DIR / "Eating.png"))
         self.chef_thinking = arcade.load_texture(str(SCENE_1_DIR / "Chief Thinking.png"))
 
         # Apprentice / Colleague textures
@@ -235,7 +236,7 @@ class ModernKitchenView(BaseGameView):
         self.choice_resolved = False
         self.dialogue.start_dialogue(script)
 
-    def _open_response_choices(self):
+    def _open_response_choices(self, keep_typing: bool = False):
         """Show Chef's branching responses integrated directly inside the unified DialogueBox."""
         self.choice_active = True
         self.choice_hovered = None
@@ -246,6 +247,7 @@ class ModernKitchenView(BaseGameView):
             ],
             on_select=self._select_response_choice,
             hint="CHEF'S RESPONSE · [1-2 / CLICK]",
+            keep_typing=keep_typing,
         )
 
     def _select_response_choice(self, choice_idx: int):
@@ -315,7 +317,8 @@ class ModernKitchenView(BaseGameView):
         self.audio.play("sizzle", volume_scale=0.45)
 
     def _finish_steak_cut_mode(self):
-        """Trigger exit zoom and return to tasting dialogue."""
+        """Trigger exit zoom and return to tasting dialogue (swap counter steak invisibly behind overlay)."""
+        self.steak_tex = self.steak_eaten_tex
         self.steak_cut_exit_anim = True
 
     def _handle_steak_drag(self, vx: float, vy: float):
@@ -353,11 +356,13 @@ class ModernKitchenView(BaseGameView):
                     self.phase = PHASE_S01_EXAMINE
                     self.steak_cut_exit_anim = False
                     self.steak_tex = self.steak_eaten_tex  # Counter plate updated to eaten plate (without small cut slice)
-                    # Resume dialogue into Line 1 (tasting bite)
+                    # Resume dialogue into Line 1 (Colleague asks while Chef is eating) with choices pre-attached -> zero box jump!
                     self.dialogue.current_idx = 1
                     self.dialogue.text_progress = 0
                     self.dialogue.type_timer = 0.0
                     self.dialogue.active = True
+                    if not getattr(self, "choice_resolved", False):
+                        self._open_response_choices(keep_typing=True)
 
             # Auto-cutting mode if triggered by SPACE, Enter, or Click
             if self.steak_cut_auto and not self.steak_cut_completed:
@@ -385,6 +390,7 @@ class ModernKitchenView(BaseGameView):
                 self.steak_cut_frame_idx = 3
                 if not self.steak_cut_completed:
                     self.steak_cut_completed = True
+                    self.steak_tex = self.steak_eaten_tex
                     self.audio.play("chop", volume_scale=0.8)
                     self.audio.play("clue_match", volume_scale=0.65)
                     self.steak_cut_shake = 0.25
@@ -506,9 +512,11 @@ class ModernKitchenView(BaseGameView):
 
         # 5. Protagonist Chef Behind Prep Island Counter
         # Dynamic switching based on dialogue state:
-        # Switch to thinking chef texture during contemplation
+        # While Colleague asks her question after steak is cut (before Chef answers), Chef is eating a bite!
         current_chef_tex = self.chef_normal
-        if self.dialogue.active:
+        if self.steak_cut_completed and not getattr(self, "choice_resolved", False):
+            current_chef_tex = self.chef_eating
+        elif self.dialogue.active:
             cur_line = self.dialogue.lines[self.dialogue.current_idx]
             port = cur_line[3] if len(cur_line) > 3 else None
             if port == self.chef_thinking or "missing" in cur_line[1].lower() or "contemplation" in cur_line[1].lower():
@@ -802,9 +810,8 @@ class ModernKitchenView(BaseGameView):
             if key in (arcade.key.SPACE, arcade.key.ENTER, arcade.key.E):
                 if self.steak_cut_completed:
                     self._finish_steak_cut_mode()
-                else:
-                    self.steak_cut_completed = True
-                    self._finish_steak_cut_mode()
+                elif not self.steak_cut_auto:
+                    self.steak_cut_auto = True
             return
 
         if self.phase == PHASE_S01_NOTEBOOK:

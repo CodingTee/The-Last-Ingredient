@@ -187,7 +187,7 @@ class HomeKitchenView(BaseGameView):
             {
                 "id": "beast",
                 "name": "THE BEAST",
-                "era": "Prehistoric Era ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· Primeval Jungle & Cave",
+                "era": "Prehistoric Era · Primeval Jungle & Cave",
                 "desc": "A carved primeval bone and amber crest. Whispers of a hunt that never should have occurred, and a warning whistle silenced in the dark.",
                 "color": (210, 105, 55),
                 "cx": SCREEN_WIDTH / 2 - 280,
@@ -200,7 +200,7 @@ class HomeKitchenView(BaseGameView):
             {
                 "id": "crown",
                 "name": "THE CROWN",
-                "era": "Royal Court Era ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· Medieval Palace & Dining",
+                "era": "Royal Court Era · Medieval Palace & Dining",
                 "desc": "A silver crest engraved with blooming sun and tangled vines. A young girl's bright laughter echoing down stone corridors before silence falls.",
                 "color": (220, 180, 70),
                 "cx": SCREEN_WIDTH / 2,
@@ -213,7 +213,7 @@ class HomeKitchenView(BaseGameView):
             {
                 "id": "gear",
                 "name": "THE GEAR",
-                "era": "Future Era ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· Quantum Synthesis Laboratory",
+                "era": "Future Era · Quantum Synthesis Laboratory",
                 "desc": "Interlocking neural telemetry rings glowing in cold cyan. The source of the unverified samples, and the paradoxical loop of fate.",
                 "color": (70, 180, 230),
                 "cx": SCREEN_WIDTH / 2 + 280,

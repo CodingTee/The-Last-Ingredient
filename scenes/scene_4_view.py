@@ -166,19 +166,14 @@ class Scene4View(BaseGameView):
                 "\"Dead...? No... God, no...\"",
                 (240, 215, 160)
             ),
-            (
-                "Investigator",
-                "\"Manslaughter charges are filed. Civil restitution will liquidate everything you own.\"",
-                (235, 140, 130)
-            ),
         ]
         self.dialogue.start_dialogue(script, on_complete=self._on_part2_finished)
 
     def _on_part2_finished(self):
-        """Trigger branching psychological response (Interaction B) inside the unified DialogueBox."""
+        """Trigger branching psychological response (Interaction B) inside the unified DialogueBox (zero jump)."""
         self.phase = PHASE_CHOICE_BRANCH
         self.choice_hovered = None
-        # Keep the Investigator's final statement visible inside the unified choice-dialogue panel
+        # Open Investigator's final line and attach choices immediately so the box never resizes/jumps
         self.dialogue.start_dialogue([
             (
                 "Investigator",
@@ -193,6 +188,7 @@ class Scene4View(BaseGameView):
             ],
             on_select=self._choose_branch,
             hint="SELECT RESPONSE · [1-2 / A-B]",
+            keep_typing=True,
         )
 
     def _choose_branch(self, branch_idx: int):
@@ -828,8 +824,8 @@ class Scene4View(BaseGameView):
             sig_box_w = 480 * corr
             sig_box_h = 75
 
-            # Click inside signature box to start signing stroke
-            if abs(vx - cx) <= sig_box_w / 2 and abs(vy - sig_box_y) <= sig_box_h / 2:
+            # Click inside signature box to start signing stroke (only before signed)
+            if not self.doc_signed and abs(vx - cx) <= sig_box_w / 2 and abs(vy - sig_box_y) <= sig_box_h / 2:
                 self.signing_active = True
                 self.signature_points = [(vx, vy)]
                 self.audio.play("pen_sign", volume_scale=0.7)
