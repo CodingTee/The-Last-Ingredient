@@ -44,7 +44,10 @@ jobs:
           pip install -r requirements.txt pyinstaller
 
       - name: Build with PyInstaller (--onedir)
-        run: pyinstaller --noconfirm --clean TheLastIngredient.spec
+        env:
+          PYGLET_SHADOW_WINDOW: "0"
+          PYGLET_AUDIO: "silent"
+        run: python -m PyInstaller --noconfirm --clean TheLastIngredient.spec
 
       - name: Package Windows folder (.zip)
         if: runner.os == 'Windows'

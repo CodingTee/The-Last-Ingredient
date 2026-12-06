@@ -1,24 +1,55 @@
 # -*- mode: python ; coding: utf-8 -*-
 """Cross-platform PyInstaller --onedir spec for The Last Ingredient (Windows & macOS)."""
+import os
 import sys
 from pathlib import Path
-from PyInstaller.utils.hooks import collect_all, collect_submodules
 
-ROOT = Path(SPECPATH)
+# Prevent pyglet from opening an OpenGL shadow window or audio device during headless CI builds
+os.environ.setdefault("PYGLET_SHADOW_WINDOW", "0")
+os.environ.setdefault("PYGLET_AUDIO", "silent")
 
-# Collect all bundled package resources, binaries, and hidden imports for arcade & pyglet
-arcade_datas, arcade_binaries, arcade_hidden = collect_all("arcade")
-pyglet_datas, pyglet_binaries, pyglet_hidden = collect_all("pyglet")
+from PyInstaller.utils.hooks import (
+    collect_data_files,
+    collect_dynamic_libs,
+    collect_submodules,
+)
 
-# Ensure every lazy-imported scene and core module is always included
-project_hidden = collect_submodules("core") + collect_submodules("scenes")
+ROOT = Path(SPECPATH).resolve()
 
+# Enumerate all local core and scenes modules directly from disk (no subprocess import)
+project_hidden = (
+    [f"core.{p.stem}" for p in sorted((ROOT / "core").glob("*.py")) if p.stem != "__init__"]
+    + [f"scenes.{p.stem}" for p in sorted((ROOT / "scenes").glob("*.py")) if p.stem != "__init__"]
+)
+
+# Collect runtime data files and native binaries safely (without importing arcade.examples)
 datas = [
     (str(ROOT / "assets"), "assets"),
-] + arcade_datas + pyglet_datas
+]
+datas += collect_data_files("arcade", subdir="resources/system")
+datas += collect_data_files("pyglet")
 
-binaries = arcade_binaries + pyglet_binaries
-hiddenimports = list(dict.fromkeys(project_hidden + arcade_hidden + pyglet_hidden))
+binaries = (
+    collect_dynamic_libs("arcade")
+    + collect_dynamic_libs("pyglet")
+    + collect_dynamic_libs("pymunk")
+)
+
+runtime_hidden = []
+for pkg in (
+    "arcade.gl",
+    "pyglet.gl",
+    "pyglet.media",
+    "pyglet.image",
+    "pyglet.font",
+    "pyglet.window",
+    "pyglet.input",
+    "pyglet.text",
+    "PIL",
+):
+    runtime_hidden += collect_submodules(pkg, on_error="ignore")
+
+hiddenimports = list(dict.fromkeys(project_hidden + runtime_hidden + ["pymunk", "pytiled_parser"]))
 
 a = Analysis(
     [str(ROOT / "main.py")],
@@ -29,7 +60,7 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=["tkinter", "matplotlib", "scipy", "pandas", "pytest", "IPython"],
+    excludes=["tkinter", "matplotlib", "scipy", "pandas", "pytest", "IPython", "arcade.examples"],
     noarchive=False,
     optimize=0,
 )
