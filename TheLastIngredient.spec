@@ -104,7 +104,8 @@ if sys.platform == "darwin":
         info_plist={
             "CFBundleName": "The Last Ingredient",
             "CFBundleDisplayName": "The Last Ingredient",
-            "CFBundleShortVersionString": "1.0.0",
+            "CFBundleShortVersionString": "1.0.1",
+            "LSMinimumSystemVersion": "11.0",
             "NSHighResolutionCapable": True,
         },
     )

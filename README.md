@@ -95,10 +95,11 @@ Download the latest pre-built package directly from the [**Releases Page**](http
   1. Download and unzip `TheLastIngredient-Windows.zip`.
   2. Open the `TheLastIngredient` folder and double-click **`TheLastIngredient.exe`**.
   3. *(If Windows SmartScreen warns about an unsigned app, click **More info → Run anyway**.)*
-* **macOS (`TheLastIngredient-macOS.zip`)**
-  1. Download and unzip `TheLastIngredient-macOS.zip`.
-  2. Right-click **`TheLastIngredient.app`** → **Open** (first launch only).
-  3. *(If macOS Gatekeeper blocks the unsigned app, run `xattr -cr TheLastIngredient.app` once in Terminal.)*
+* **macOS** *(choose by Mac chip: Apple menu → About This Mac)*
+  * **Apple Silicon (M1 / M2 / M3 / M4)**: Download `TheLastIngredient-macOS-AppleSilicon.zip`
+  * **Intel Mac**: Download `TheLastIngredient-macOS-Intel.zip`
+  1. Unzip the archive to extract **`TheLastIngredient.app`**.
+  2. On first launch, if macOS Gatekeeper blocks the unsigned app, either click **System Settings → Privacy & Security → Open Anyway**, or run `xattr -cr TheLastIngredient.app` once in Terminal, then double-click to play.
 
 ### Option 2: Run from Source (Python 3.10+)
 

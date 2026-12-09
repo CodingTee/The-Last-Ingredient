@@ -25,8 +25,11 @@ jobs:
             os_label: Windows
             archive_name: TheLastIngredient-Windows.zip
           - runner: macos-latest
-            os_label: macOS
-            archive_name: TheLastIngredient-macOS.zip
+            os_label: macOS Apple Silicon
+            archive_name: TheLastIngredient-macOS-AppleSilicon.zip
+          - runner: macos-15-intel
+            os_label: macOS Intel
+            archive_name: TheLastIngredient-macOS-Intel.zip
 
     steps:
       - name: Checkout repository
@@ -55,10 +58,11 @@ jobs:
         run: |
           tar.exe -a -c -f ${{ matrix.archive_name }} -C dist TheLastIngredient
 
-      - name: Package macOS .app bundle (.zip)
+      - name: Sign & package macOS .app bundle (.zip)
         if: runner.os == 'macOS'
         shell: bash
         run: |
+          codesign --force --deep --sign - dist/TheLastIngredient.app
           ditto -c -k --sequesterRsrc --keepParent dist/TheLastIngredient.app ${{ matrix.archive_name }}
 
       - name: Upload build artifact (downloadable for testing)
@@ -95,7 +99,11 @@ jobs:
             2. Open the `TheLastIngredient` folder and double-click **`TheLastIngredient.exe`**.
             3. *(If Windows Defender shows SmartScreen for an unsigned app, click **More info → Run anyway**.)*
 
-            ### macOS (`TheLastIngredient-macOS.zip`)
-            1. Download and unzip `TheLastIngredient-macOS.zip`.
-            2. Right-click **`TheLastIngredient.app`** → **Open** (first launch only).
-            3. *(If macOS Gatekeeper reports the unsigned app is damaged or blocked, run `xattr -cr TheLastIngredient.app` in Terminal once, then double-click to launch.)*
+            ### macOS
+            - **Apple Silicon (M1 / M2 / M3 / M4)**: Download `TheLastIngredient-macOS-AppleSilicon.zip`
+            - **Intel Mac**: Download `TheLastIngredient-macOS-Intel.zip`
+
+            1. Unzip the archive to extract **`TheLastIngredient.app`**.
+            2. Because the app is unsigned/unnotarized, macOS Gatekeeper may block the first launch:
+               - Either go to **System Settings → Privacy & Security → Open Anyway**,
+               - Or run `xattr -cr TheLastIngredient.app` once in Terminal, then double-click to play.
