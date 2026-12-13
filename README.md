@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="https://github.com/CodingTee/The-Last-Ingredient/releases/latest">
-    <img src="https://img.shields.io/badge/Release-v1.0.0-gold?style=flat" alt="Release v1.0.0">
+    <img src="https://img.shields.io/badge/Release-v1.0.1-gold?style=flat" alt="Release v1.0.1">
   </a>
   <img src="https://img.shields.io/badge/Python-3.10%2B-blue?logo=python&logoColor=white" alt="Python 3.10+">
   <img src="https://img.shields.io/badge/Engine-Arcade%203.x-orange" alt="Arcade Engine">
